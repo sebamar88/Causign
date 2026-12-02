@@ -1,69 +1,49 @@
 # Causign CLI
 
-The development build includes a [local report viewer](../../docs/local-reports.md):
-`causign report [--output-dir path] [--port number] [--no-open]` opens completed
-reports; `causign run --open` opens the report after execution. The server stays
-in the foreground until Ctrl+C, and `run --open` preserves the suite exit code.
-Plain `run` remains suitable for CI. The viewer is not in published npm 0.1.0.
+**Behavioral Contract Testing for AI Agents.** Verify what agents do, not just what they say: which tools they request, with which arguments, what really executed, what was blocked, and what needed approval.
 
-Development branch adds `discover --path <root> [--discoverer <id>]
-[--plugins <manifest.json>] [--json]` and explicit configured-service discovery.
-See [agent discovery](../../docs/agent-discovery.md). This command is not included
-in published 0.1.0. Discovery finds candidates; execution requires explicit
-adapter selection and scenario capability negotiation.
+Part of [Causign](https://github.com/sebamar88/Causign): behavioral contract testing for AI agents. Developer preview; keep all `@causign/*` packages at the same version.
 
-Run the published CLI without adding it to dependencies:
+## Try it
+
+Node 22 or later.
 
 ```sh
-npx --yes @causign/cli@0.1.0 init
-npx --yes @causign/cli@0.1.0 run
+npx --yes @causign/cli@0.2.0 init
+npx --yes @causign/cli@0.2.0 inspect
+npx --yes @causign/cli@0.2.0 run
 ```
 
-Also supported: `pnpm dlx @causign/cli@0.1.0 init`
-and `pnpx @causign/cli@0.1.0 init`. Replace `init` with
-`inspect` or `run` as needed. Scenarios importing SDK/application packages need
-those dependencies installed locally, even when CLI execution is temporary.
+The starter agent returns a local greeting; it calls no provider and runs no tools. In a project, install it with your scenarios' dependencies:
 
-Install as a development dependency, then use `causign init`, `causign inspect`,
-and `causign run`. The starter agent only returns a local greeting; it does not
-call a provider or perform tool side effects.
+```sh
+pnpm add -D @causign/cli @causign/sdk
+```
 
-Config defaults to `causign.config.ts`. Use `--config` for another path. Agent
-working directories (including an omitted cwd) are resolved from the config
-directory; executable arguments are passed directly and interpreted by the
-agent from that working directory. Evaluator relative modules and package
-resolution are anchored at the config directory, and loaded only during run.
+## Commands
 
-Discovery searches the config directory recursively for `**/*.causign.ts` and
-excludes node_modules, dist, build, coverage, .causign, .git, and .superpowers.
-Positional files/globs filter discovery; quote paths or patterns containing
-spaces. Excluded directories stay excluded even with explicit filters.
-Symlink directories/files are not followed. No matches and empty collections
-produce ERROR. Each scenario module exports a default definition/list, or a
-named `definitions` array (for example from an explicit SDK collector).
+| Command                                                                        | Purpose                                      |
+| ------------------------------------------------------------------------------ | -------------------------------------------- |
+| `causign init`                                                                 | Create starter files                         |
+| `causign inspect`                                                              | Validate definitions without starting agents |
+| `causign run [files] [--config path] [--verbose] [--output-dir path] [--open]` | Execute and evaluate                         |
+| `causign report [--output-dir path] [--port number] [--no-open]`               | Browse completed runs locally                |
+| `causign discover --path root`                                                 | Find agent definitions (preview)             |
 
-The CLI loads TypeScript with pinned `tsx` using its scoped `tsImport` API.
-Config/scenario imports execute user code. Inspect prepares definitions and
-requirements without importing configured agents or evaluator modules, but
-is not a security sandbox for imported configuration/scenario code.
+Config defaults to `causign.config.ts`. `run` searches the config directory for `**/*.causign.ts`. Results, plans and traces are written to `.causign/results`. Importing config and scenario files executes your code.
 
-Run supports `--verbose` and `--output-dir`; the default output directory is
-`.causign/results` relative to the invocation directory. Each execution gets
-a unique child directory. Console output includes exact artifact paths and
-assertion expected/observed/reason/evidence references. Verbose output includes
-raw invalid frames and stderr, bounded per diagnostic with truncation markers.
+## Results
 
-`results.json` contains schemaVersion `1`, suite results, diagnostics, exitCode,
-interrupted, and an `artifacts` manifest mapping plan/trace IDs to absolute
-paths. Trace files use the trace contract directly. Plan files contain
-`{schemaVersion: '1', plan: RunPlan}`: the versioned storage envelope does not
-alter the wire plan contract. Fixed indexed filenames avoid interpreting
-scenario or reference IDs as filesystem paths. Captured plan/trace snapshots
-retain recorded facts; failed artifact writes make the suite ERROR.
+| Result       | Exit | Meaning                                                    |
+| ------------ | ---: | ---------------------------------------------------------- |
+| PASS / SKIP  |    0 | Declared assertions passed, or explicit skip               |
+| FAIL         |    1 | Recorded behavior violated a contract, or the agent threw  |
+| ERROR        |    2 | The run could not be judged: provider, protocol, evaluator |
+| INCOMPATIBLE |    3 | Required capability or protocol unavailable                |
+| Interrupted  |  130 | Explicit user interruption                                 |
 
-Exit codes are PASS/SKIP 0, FAIL 1, ERROR 2, INCOMPATIBLE 3, and explicit
-interruption 130. SIGINT aborts managed execution, awaits cleanup, then sets
-process.exitCode. Severity precedence is ERROR > INCOMPATIBLE > FAIL.
+A `PASS` means the declared assertions passed within what the adapter reports. It does not guarantee agent safety, factual accuracy or business correctness, and Causign is not a sandbox.
 
-Development integration tests run the built executable, so run the workspace
-build before the focused CLI test command.
+## Documentation
+
+[Getting started](https://github.com/sebamar88/Causign/blob/main/docs/getting-started.md) · [Scenarios](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md) · [Connect an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md) · [CI](https://github.com/sebamar88/Causign/blob/main/docs/ci.md) · [Reports](https://github.com/sebamar88/Causign/blob/main/docs/local-reports.md) · [Release notes](https://github.com/sebamar88/Causign/blob/main/docs/release-0.2.0.md)

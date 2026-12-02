@@ -1,5 +1,10 @@
 name: Causign release acceptance
-on: [push, pull_request]
+# Pushes to other branches are covered by their pull request. Running both asked
+# for two scarce macOS runners per commit.
+on:
+  push:
+    branches: [main]
+  pull_request:
 jobs:
   ai-sdk:
     name: AI SDK ${{ matrix.ai }}

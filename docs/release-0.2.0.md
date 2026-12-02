@@ -1,6 +1,6 @@
 # Causign 0.2.0 release preparation
 
-Status: **draft. Not published, and no manifest version has been changed** (all eight packages still read `0.1.1`). Publishing needs the owner's explicit authorization.
+Status: **release candidate.** The manifests read `0.2.0`. Publication is a manual, approved run of the publish workflow from `main`.
 
 **Causign: Behavioral Contract Testing for AI Agents.** Verify what agents do, not just what they say.
 

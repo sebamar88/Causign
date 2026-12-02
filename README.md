@@ -9,9 +9,8 @@
 <p align="center"><sub>Causign checks the tool calls your instrumented adapter reports. It does not see calls made outside the adapter and is not a sandbox.</sub></p>
 <p align="center"><a href="docs/getting-started.md">Get started</a> · <a href="docs/scenarios.md">Write scenarios</a> · <a href="docs/adapters.md">Connect an agent</a> · <a href="docs/ci.md">Run in CI</a> · <a href="docs/README.md">Documentation</a></p>
 
-> **This page describes the unreleased 0.2.0 developer preview.** npm still has
-> 0.1.x, which lacks the argument matchers, `createVercelHandler`, the failure
-> classification and several security fixes. See the
+> **0.2.0 is a developer preview.** Upgrading from 0.1.x includes breaking
+> changes and security fixes: read the
 > [release notes](docs/release-0.2.0.md) and
 > [readiness report](docs/audit/RELEASE_READINESS.md).
 
@@ -45,11 +44,10 @@ deterministic.
 
 ## How it fits your existing tests
 
-**Development preview:** [agent discovery and open plugins](docs/agent-discovery.md)
+**Preview:** [agent discovery and open plugins](docs/agent-discovery.md)
 add explicit source scanning and independent execution adapters for custom
 frameworks. Claude has a restricted output profile; Codex discovery is available
-with execution blocked pending verified tool denial. This feature is not in the
-published CLI 0.1.0.
+with execution blocked pending verified tool denial.
 
 These approaches solve different parts of the problem; Causign can sit alongside
 your unit tests and output evaluations.
@@ -70,12 +68,11 @@ monitoring or security isolation, use dedicated systems alongside Causign.
 
 ### Understand failures visually
 
-The development build adds a [local report viewer](docs/local-reports.md). Open
+Causign includes a [local report viewer](docs/local-reports.md). Open
 completed runs with `causign report`, or run tests with `causign run --open`.
 Compare expected and observed JSON, read the recorded failure reason, and jump
 to the trace event behind an assertion. History, status filters, and lifecycle
 evidence help you investigate a failure without reading raw artifact files.
-This feature is not yet included in npm `0.1.0`.
 
 ![Causign local failure report](docs/images/local-report.png)
 
@@ -84,7 +81,7 @@ This feature is not yet included in npm `0.1.0`.
 | Scenarios, fixtures and static mocks | Output checks and semantic evaluators               | Tool intent, execution, rejection and approval evidence |
 | Deterministic local examples         | Regression scenarios, latency and explicit USD cost | A selected call never runs without a runner decision    |
 
-**MVP scope:** a CLI, declarative SDK, language-neutral protocol and Vercel AI SDK adapter. Model-diff dashboards, model interception and security sandboxing are outside this release. The five packages are published on npm at version `0.1.0`.
+**Developer preview scope:** a CLI, declarative SDK, language-neutral protocol and Vercel AI SDK adapter. The Claude Code and Codex adapters are earlier previews. Model-diff dashboards, model response mocking and security sandboxing are not included. All packages share one version.
 
 ## One runner. Multiple adapters.
 
@@ -111,15 +108,15 @@ Adapters declare capabilities. Unsupported requirements produce `INCOMPATIBLE` b
 From a new directory, use Node **22+** and one of these executors:
 
 ```sh
-npx --yes @causign/cli@0.1.0 init
-npx --yes @causign/cli@0.1.0 inspect
-npx --yes @causign/cli@0.1.0 run
+npx --yes @causign/cli@0.2.0 init
+npx --yes @causign/cli@0.2.0 inspect
+npx --yes @causign/cli@0.2.0 run
 ```
 
 | Executor | Equivalent command (replace `init` with `inspect` or `run`) |
 | -------- | ----------------------------------------------------------- |
-| pnpm dlx | `pnpm dlx @causign/cli@0.1.0 init`                          |
-| pnpx     | `pnpx @causign/cli@0.1.0 init`                              |
+| pnpm dlx | `pnpm dlx @causign/cli@0.2.0 init`                          |
+| pnpx     | `pnpx @causign/cli@0.2.0 init`                              |
 
 These executors download/cache the CLI without adding it to project dependencies.
 The starter requires no local SDK. Scenarios that import `@causign/sdk` need that
@@ -132,7 +129,7 @@ Use Node **22+**. In a new project:
 
 ```sh
 pnpm init
-pnpm add -D @causign/cli@0.1.0 @causign/sdk@0.1.0
+pnpm add -D @causign/cli@0.2.0 @causign/sdk@0.2.0
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run
@@ -147,8 +144,9 @@ allowBuilds:
 ```
 
 Causign uses esbuild through tsx to load TypeScript, but its postinstall need not
-run when the platform binary dependency is installed. A clean Windows consumer
-with pnpm 12.8.1 passed the starter with this policy and an empty package store.
+run when the platform binary dependency is installed. With Causign 0.1.0, a clean Windows
+consumer with pnpm 12.8.1 passed the starter with this policy and an empty package
+store.
 
 Expected result: **PASS sample-greeting**, exit code **0**, and plan, trace and
 results files under `.causign/results`. The starter is local and needs no model
@@ -178,6 +176,68 @@ export default agentTest("refund requires approval", {
 ```
 
 Save as `refund.causign.ts` and configure an instrumented `support` agent. This follows the [support fixture](examples/support/scenario.mjs). Mocking and business approval are separate decisions.
+
+### Arguments, counts and order
+
+```ts
+import { agentTest, expect } from "@causign/sdk";
+
+const refund = expect.tool("refund");
+
+export default agentTest("refunds only what was asked", {
+  agent: "support",
+  input: { customerId: "fake", amount: 20 },
+  mocks: {
+    "customer.lookup": { result: { name: "Ada" } },
+    refund: { result: { ok: true } },
+  },
+  assertions: [
+    refund.toHaveBeenRequested({ times: 1 }),
+    refund.toOnlyHaveBeenRequestedWith({ amount: 20 }),
+    refund.not.toHaveBeenExecuted(),
+    expect.sequence(["customer.lookup", "refund"]),
+  ],
+});
+```
+
+Objects match partially at any depth; pass `exact: true` for exact arguments.
+[All matchers](docs/scenarios.md).
+
+## Test your own agent
+
+With the Vercel AI SDK, keep your own `generateText` or `streamText` call and
+settings. Causign instruments the model and tools you pass in:
+
+```ts
+import { generateText, isStepCount } from "ai";
+import { serveAgent } from "@causign/sdk";
+import {
+  createVercelHandler,
+  vercelBridgeOptions,
+} from "@causign/adapter-vercel";
+import { model, tools } from "./my-app.js";
+
+await serveAgent(
+  createVercelHandler(
+    { model, tools },
+    async ({ input, model, tools, signal, onStepEnd }) => {
+      const result = await generateText({
+        model, // the instrumented ones, not your originals
+        tools,
+        prompt: (input as { question: string }).question,
+        stopWhen: isStepCount(5),
+        abortSignal: signal,
+        onStepEnd,
+      });
+      return { answer: result.text };
+    },
+  ),
+  vercelBridgeOptions,
+);
+```
+
+[Rules and limits](docs/adapters.md#keep-your-own-agent-code). Other frameworks and
+languages connect through the [bridge or the JSONL protocol](docs/adapters.md).
 
 ## Requested ≠ executed
 
@@ -239,13 +299,16 @@ These fixtures use fake/local tools. Their `.mjs` exports need `*.causign.ts` wr
 
 ## Packages and assistant skill
 
-| Package                   | Responsibility                                  |
-| ------------------------- | ----------------------------------------------- |
-| `@causign/protocol`       | Schemas, types and lifecycle validation         |
-| `@causign/core`           | Negotiation, processes, assertions and evidence |
-| `@causign/sdk`            | Declarative scenarios and JS/TS bridge          |
-| `@causign/cli`            | `init`, `inspect`, `run` and reports            |
-| `@causign/adapter-vercel` | Adapter for `ai` `>=7.0.100 <7.1.0`             |
+| Package                        | Responsibility                                  |
+| ------------------------------ | ----------------------------------------------- |
+| `@causign/protocol`            | Schemas, types and lifecycle validation         |
+| `@causign/core`                | Negotiation, processes, assertions and evidence |
+| `@causign/sdk`                 | Declarative scenarios and JS/TS bridge          |
+| `@causign/cli`                 | `init`, `inspect`, `run` and reports            |
+| `@causign/adapter-vercel`      | Adapter for `ai` `>=7.0.100 <7.1.0`             |
+| `@causign/runtime`             | Discovery and execution plugin contracts        |
+| `@causign/adapter-claude-code` | Claude Code discovery, output only (preview)    |
+| `@causign/adapter-codex`       | Codex discovery; execution blocked (preview)    |
 
 The [Causign skill](skills/causign/SKILL.md) guides coding assistants through setup and evidence interpretation. Install `skills/causign` with your runtime's skill installer, then invoke `$causign`. The CLI executes tests; the skill guides its use.
 
