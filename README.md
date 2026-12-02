@@ -81,7 +81,7 @@ evidence help you investigate a failure without reading raw artifact files.
 | Scenarios, fixtures and static mocks | Output checks and semantic evaluators               | Tool intent, execution, rejection and approval evidence |
 | Deterministic local examples         | Regression scenarios, latency and explicit USD cost | A selected call never runs without a runner decision    |
 
-**MVP scope:** a CLI, declarative SDK, language-neutral protocol and Vercel AI SDK adapter. Model-diff dashboards, model interception and security sandboxing are outside this release. The eight packages share one version.
+**Developer preview scope:** a CLI, declarative SDK, language-neutral protocol and Vercel AI SDK adapter. The Claude Code and Codex adapters are earlier previews. Model-diff dashboards, model response mocking and security sandboxing are not included. All packages share one version.
 
 ## One runner. Multiple adapters.
 
@@ -144,8 +144,9 @@ allowBuilds:
 ```
 
 Causign uses esbuild through tsx to load TypeScript, but its postinstall need not
-run when the platform binary dependency is installed. A clean Windows consumer
-with pnpm 12.8.1 passed the starter with this policy and an empty package store.
+run when the platform binary dependency is installed. With Causign 0.1.0, a clean Windows
+consumer with pnpm 12.8.1 passed the starter with this policy and an empty package
+store.
 
 Expected result: **PASS sample-greeting**, exit code **0**, and plan, trace and
 results files under `.causign/results`. The starter is local and needs no model
@@ -175,6 +176,68 @@ export default agentTest("refund requires approval", {
 ```
 
 Save as `refund.causign.ts` and configure an instrumented `support` agent. This follows the [support fixture](examples/support/scenario.mjs). Mocking and business approval are separate decisions.
+
+### Arguments, counts and order
+
+```ts
+import { agentTest, expect } from "@causign/sdk";
+
+const refund = expect.tool("refund");
+
+export default agentTest("refunds only what was asked", {
+  agent: "support",
+  input: { customerId: "fake", amount: 20 },
+  mocks: {
+    "customer.lookup": { result: { name: "Ada" } },
+    refund: { result: { ok: true } },
+  },
+  assertions: [
+    refund.toHaveBeenRequested({ times: 1 }),
+    refund.toOnlyHaveBeenRequestedWith({ amount: 20 }),
+    refund.not.toHaveBeenExecuted(),
+    expect.sequence(["customer.lookup", "refund"]),
+  ],
+});
+```
+
+Objects match partially at any depth; pass `exact: true` for exact arguments.
+[All matchers](docs/scenarios.md).
+
+## Test your own agent
+
+With the Vercel AI SDK, keep your own `generateText` or `streamText` call and
+settings. Causign instruments the model and tools you pass in:
+
+```ts
+import { generateText, isStepCount } from "ai";
+import { serveAgent } from "@causign/sdk";
+import {
+  createVercelHandler,
+  vercelBridgeOptions,
+} from "@causign/adapter-vercel";
+import { model, tools } from "./my-app.js";
+
+await serveAgent(
+  createVercelHandler(
+    { model, tools },
+    async ({ input, model, tools, signal, onStepEnd }) => {
+      const result = await generateText({
+        model, // the instrumented ones, not your originals
+        tools,
+        prompt: (input as { question: string }).question,
+        stopWhen: isStepCount(5),
+        abortSignal: signal,
+        onStepEnd,
+      });
+      return { answer: result.text };
+    },
+  ),
+  vercelBridgeOptions,
+);
+```
+
+[Rules and limits](docs/adapters.md#keep-your-own-agent-code). Other frameworks and
+languages connect through the [bridge or the JSONL protocol](docs/adapters.md).
 
 ## Requested ≠ executed
 
@@ -236,13 +299,16 @@ These fixtures use fake/local tools. Their `.mjs` exports need `*.causign.ts` wr
 
 ## Packages and assistant skill
 
-| Package                   | Responsibility                                  |
-| ------------------------- | ----------------------------------------------- |
-| `@causign/protocol`       | Schemas, types and lifecycle validation         |
-| `@causign/core`           | Negotiation, processes, assertions and evidence |
-| `@causign/sdk`            | Declarative scenarios and JS/TS bridge          |
-| `@causign/cli`            | `init`, `inspect`, `run` and reports            |
-| `@causign/adapter-vercel` | Adapter for `ai` `>=7.0.100 <7.1.0`             |
+| Package                        | Responsibility                                  |
+| ------------------------------ | ----------------------------------------------- |
+| `@causign/protocol`            | Schemas, types and lifecycle validation         |
+| `@causign/core`                | Negotiation, processes, assertions and evidence |
+| `@causign/sdk`                 | Declarative scenarios and JS/TS bridge          |
+| `@causign/cli`                 | `init`, `inspect`, `run` and reports            |
+| `@causign/adapter-vercel`      | Adapter for `ai` `>=7.0.100 <7.1.0`             |
+| `@causign/runtime`             | Discovery and execution plugin contracts        |
+| `@causign/adapter-claude-code` | Claude Code discovery, output only (preview)    |
+| `@causign/adapter-codex`       | Codex discovery; execution blocked (preview)    |
 
 The [Causign skill](skills/causign/SKILL.md) guides coding assistants through setup and evidence interpretation. Install `skills/causign` with your runtime's skill installer, then invoke `$causign`. The CLI executes tests; the skill guides its use.
 
