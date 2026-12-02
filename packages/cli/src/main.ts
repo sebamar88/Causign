@@ -3,7 +3,11 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { validateConfig } from "@causign/protocol";
-import type { EvaluatorModule } from "@causign/core";
+import {
+  environmentSecrets,
+  redactText,
+  type EvaluatorModule,
+} from "@causign/core";
 import { discover, collectScenarios, importUserModule } from "./discover.js";
 import { initialize } from "./init.js";
 import { inspectDefinitions } from "./inspect.js";
@@ -24,9 +28,19 @@ export interface CliServices {
 }
 export async function main(
   argv: string[],
-  io: CliIO,
+  streams: CliIO,
   services: CliServices = {},
 ): Promise<number> {
+  // Backstop for text that never passes through a scenario result, such as a
+  // configuration module that throws with a credential in its message. The
+  // environment is read at each write, because that module may have changed it.
+  const clean = (message: string) =>
+    redactText(message, environmentSecrets(undefined));
+  const io: CliIO = {
+    ...streams,
+    stdout: (message) => streams.stdout(clean(message)),
+    stderr: (message) => streams.stderr(clean(message)),
+  };
   try {
     const cwd = resolve(io.cwd ?? process.cwd());
     const [command, ...args] = argv;
@@ -35,7 +49,8 @@ export async function main(
       return 0;
     }
     if (command === "discover") return await discoverCommand(args, io);
-    if (command === "report") return await reportCommand(args, io);
+    if (command === "report")
+      return await reportCommand(args, { ...streams, stderr: io.stderr });
     if (!["init", "inspect", "run"].includes(command)) throw new Error(help);
     let configName = "causign.config.ts",
       output = ".causign/results",
@@ -74,7 +89,7 @@ export async function main(
     const definitions = await collectScenarios(files);
     if (!definitions.length) throw new Error("Empty scenario collection");
     if (command === "inspect") {
-      io.stdout(
+      streams.stdout(
         JSON.stringify(inspectDefinitions(definitions, config), null, 2),
       );
       return io.signal?.aborted ? 130 : 0;
@@ -126,7 +141,8 @@ export async function main(
               .slice(0, 24),
             signal: io.signal,
           },
-          io,
+          // The viewer prints a local address, which must stay usable.
+          { ...streams, stderr: io.stderr },
         );
       } catch (error) {
         io.stderr(

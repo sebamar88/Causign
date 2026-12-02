@@ -10,6 +10,7 @@ import type { ScenarioDefinition, CausignConfig } from "@causign/protocol";
 import { resolve } from "node:path";
 import { TraceCollector } from "../src/trace.js";
 import type { RunPlan } from "@causign/protocol";
+import { neutral } from "../../../tests/neutral.js";
 describe("diagnostic previews", () => {
   const collect = (message: string, truncated = false, rawFrame?: string) => {
     const collector = new TraceCollector(
@@ -67,7 +68,7 @@ const def: ScenarioDefinition = {
   agent: "a",
   input: null,
   mocks: [],
-  assertions: [],
+  assertions: [neutral],
   requirements: [],
   timeoutMs: 100,
 };
@@ -96,6 +97,8 @@ describe("execution", () => {
     await runScenario(
       {
         ...def,
+        // Selective interception, as used by adapters without intercept.all.
+        unmockedTools: "allow",
         mocks: [
           {
             type: "tool",
@@ -175,6 +178,8 @@ describe("execution", () => {
       {
         ...def,
         timeoutMs: 2000,
+        // Selective interception, as used by adapters without intercept.all.
+        unmockedTools: "allow",
         mocks: [
           {
             type: "tool",
@@ -305,6 +310,8 @@ describe("execution", () => {
     const r = await runScenario(
       {
         ...def,
+        // Selective interception, as used by adapters without intercept.all.
+        unmockedTools: "allow",
         mocks: [
           {
             type: "tool",
@@ -488,6 +495,8 @@ describe("execution", () => {
     const r = await runScenario(
       {
         ...def,
+        // Selective interception, as used by adapters without intercept.all.
+        unmockedTools: "allow",
         mocks: [
           {
             type: "tool",

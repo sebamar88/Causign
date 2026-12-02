@@ -230,8 +230,9 @@ it("distinguishes real failure, successful mock and mock error", async () => {
       "op",
     ),
   ]);
+  // An error mock is still a mock (EC-17).
   expect((await one(a("tool.mocked", { name: "x" }), mock)).status).toBe(
-    "FAIL",
+    "PASS",
   );
   expect(
     (await one(a("tool.executed", { name: "x" }, true), mock)).status,

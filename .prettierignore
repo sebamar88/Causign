@@ -6,3 +6,5 @@ coverage/
 .agentest/
 pnpm-lock.yaml
 packages/protocol/src/generated.ts
+# Recorded experiment evidence is kept byte for byte.
+docs/audit/evidence

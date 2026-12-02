@@ -1,12 +1,19 @@
-<p align="center"><img src="docs/assets/causign-banner.svg" alt="Causign — tests, evaluations and security evidence for AI agents" width="100%"></p>
+<p align="center"><img src="docs/assets/causign-banner.svg" alt="Causign: behavioral contract testing for AI agents" width="100%"></p>
 <p align="center">
 <a href="https://github.com/sebamar88/Causign/actions/workflows/ci.yml"><img src="https://github.com/sebamar88/Causign/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 <img src="https://img.shields.io/badge/Node-%E2%89%A522-22c55e?logo=nodedotjs&logoColor=white" alt="Node 22+">
 <img src="https://img.shields.io/badge/protocol-causign%2F1-8b5cf6" alt="Protocol causign/1">
 <img src="https://img.shields.io/badge/adapters-language%20neutral-06b6d4" alt="Language neutral adapters">
 </p>
-<p align="center"><strong>Test what your agent requests. Verify what it executes. Keep the evidence.</strong></p>
+<p align="center"><strong>Behavioral Contract Testing for AI Agents.</strong><br>Verify what agents do, not just what they say.</p>
+<p align="center"><sub>Causign checks the tool calls your instrumented adapter reports. It does not see calls made outside the adapter and is not a sandbox.</sub></p>
 <p align="center"><a href="docs/getting-started.md">Get started</a> · <a href="docs/scenarios.md">Write scenarios</a> · <a href="docs/adapters.md">Connect an agent</a> · <a href="docs/ci.md">Run in CI</a> · <a href="docs/README.md">Documentation</a></p>
+
+> **This page describes the unreleased 0.2.0 developer preview.** npm still has
+> 0.1.x, which lacks the argument matchers, `createVercelHandler`, the failure
+> classification and several security fixes. See the
+> [release notes](docs/release-0.2.0.md) and
+> [readiness report](docs/audit/RELEASE_READINESS.md).
 
 ## Meet Causign
 
@@ -72,10 +79,10 @@ This feature is not yet included in npm `0.1.0`.
 
 ![Causign local failure report](docs/images/local-report.png)
 
-| 🧪 Tests                             | 📊 Evals                                            | 🛡️ Security                                             |
+| 🧪 Tests                             | 📊 Evals                                            | 🔍 Evidence                                             |
 | ------------------------------------ | --------------------------------------------------- | ------------------------------------------------------- |
 | Scenarios, fixtures and static mocks | Output checks and semantic evaluators               | Tool intent, execution, rejection and approval evidence |
-| Deterministic local examples         | Regression scenarios, latency and explicit USD cost | Interception that fails closed                          |
+| Deterministic local examples         | Regression scenarios, latency and explicit USD cost | A selected call never runs without a runner decision    |
 
 **MVP scope:** a CLI, declarative SDK, language-neutral protocol and Vercel AI SDK adapter. Model-diff dashboards, model interception and security sandboxing are outside this release. The five packages are published on npm at version `0.1.0`.
 
@@ -191,13 +198,28 @@ A request records intent; `tool.started` records real execution. A mock never pr
 
 ## Built for CI
 
-| Result       | Exit | Meaning                                       |
-| ------------ | ---: | --------------------------------------------- |
-| PASS / SKIP  |    0 | Passed assertions or explicit skip            |
-| FAIL         |    1 | Unexpected behavior                           |
-| ERROR        |    2 | Infrastructure, protocol or evaluator problem |
-| INCOMPATIBLE |    3 | Required capability or protocol unavailable   |
-| Interrupted  |  130 | Explicit user interruption                    |
+| Result       | Exit | Meaning                                                    |
+| ------------ | ---: | ---------------------------------------------------------- |
+| PASS / SKIP  |    0 | Declared assertions passed, or explicit skip               |
+| FAIL         |    1 | Recorded behavior violated a contract, or the agent threw  |
+| ERROR        |    2 | The run could not be judged: provider, protocol, evaluator |
+| INCOMPATIBLE |    3 | Required capability or protocol unavailable                |
+| Interrupted  |  130 | Explicit user interruption                                 |
+
+A PASS means the declared assertions passed within the observable execution
+boundary. It does not guarantee agent safety, factual accuracy or complete
+business correctness. [Status semantics](docs/results-and-security.md#status-semantics).
+
+## A real-model case study
+
+The [marketing analytics example](examples/marketing-analytics) ran 240 times on
+each of two local models (`qwen3.5:9b`, `mimo-v2.6`, both from the same `qwen35`
+family, on one Windows machine) and was graded by an oracle independent of
+Causign. Built-in assertions: 1,440 graded cells with no false pass or false
+fail. The runs also showed what contracts miss: 18 answers with unfaithful
+explanations passed. That run predates the failure classification and argument
+matchers above. [Method, numbers and limits](docs/audit/OLLAMA_VALIDATION.md).
+It is a measurement of this tool on one task, not a model benchmark.
 
 The [acceptance workflow](.github/workflows/ci.yml) runs the same checks on **Linux x64 · Windows x64 · macOS ARM64 · Linux ARM64**, including coverage and seven installed-CLI scenarios. The badge shows the current remote status. Reports retain evidence under `.causign/results` by default.
 
@@ -223,7 +245,7 @@ These fixtures use fake/local tools. Their `.mjs` exports need `*.causign.ts` wr
 | `@causign/core`           | Negotiation, processes, assertions and evidence |
 | `@causign/sdk`            | Declarative scenarios and JS/TS bridge          |
 | `@causign/cli`            | `init`, `inspect`, `run` and reports            |
-| `@causign/adapter-vercel` | Adapter for exactly `ai@7.0.127`                |
+| `@causign/adapter-vercel` | Adapter for `ai` `>=7.0.100 <7.1.0`             |
 
 The [Causign skill](skills/causign/SKILL.md) guides coding assistants through setup and evidence interpretation. Install `skills/causign` with your runtime's skill installer, then invoke `$causign`. The CLI executes tests; the skill guides its use.
 

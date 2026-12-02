@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { resolveExecutable, systemExecutable } from "@causign/protocol";
 export interface NativeLaunch {
   command: string;
   args: string[];
@@ -20,7 +21,8 @@ export async function runNativeProcess(
     if (!Number.isSafeInteger(value) || value < 1)
       throw new Error("Native limits must be positive integers");
   if (options.signal.aborted) throw new Error("Native execution cancelled");
-  const child = spawn(launch.command, launch.args, {
+  const command = resolveExecutable(launch.command, launch.env);
+  const child = spawn(command, launch.args, {
     shell: false,
     windowsHide: true,
     detached: process.platform !== "win32",
@@ -42,7 +44,7 @@ export async function runNativeProcess(
       }
       if (process.platform === "win32") {
         const killer = spawn(
-          "taskkill.exe",
+          systemExecutable("taskkill.exe"),
           ["/pid", String(child.pid), "/T", "/F"],
           { windowsHide: true, stdio: "ignore" },
         );

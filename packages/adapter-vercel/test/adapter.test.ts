@@ -78,9 +78,14 @@ describe("Vercel adapter", () => {
         throw failure;
       },
     });
+    // Reported as a provider failure, so the run reads ERROR rather than FAIL.
     await expect(
       createVercelAdapter({ model })({ prompt: "hello" }, h.context),
-    ).rejects.toBe(failure);
+    ).rejects.toMatchObject({
+      code: "provider-error",
+      message: "provider failed",
+      cause: failure,
+    });
     expect(h.messages.map((m) => m.type)).toEqual([
       "message.created",
       "model.started",
@@ -148,9 +153,11 @@ describe("Vercel adapter", () => {
 });
 
 import { PassThrough } from "node:stream";
-import { serveAgent, agentTest } from "../../sdk/src/index.js";
+import { serveAgent, agentTest as defineTest } from "../../sdk/src/index.js";
 import { prepareScenario, negotiateScenario } from "../../core/src/compile.js";
 import { validateMessage } from "@causign/protocol";
+import { asserting } from "../../../tests/neutral.js";
+const agentTest = asserting(defineTest);
 async function bridgeScenario(action: "mock" | "real" | "cancel" | "reject") {
   const input = new PassThrough(),
     output = new PassThrough(),
@@ -209,7 +216,7 @@ async function bridgeScenario(action: "mock" | "real" | "cancel" | "reject") {
     send("hello", { supportedVersions: ["causign/1"] });
     const ready = await until("adapter.ready");
     expect([...ready.payload.capabilities].sort()).toEqual(
-      [...vercelCapabilities].sort(),
+      [...vercelCapabilities, "declare.tools", "tool:lookup"].sort(),
     );
     send("configure", { protocol: "causign/1" });
     await until("adapter.configured");

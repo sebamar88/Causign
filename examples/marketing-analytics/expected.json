@@ -1,0 +1,14 @@
+{
+  "1-sustained-signal": "PASS",
+  "2-opposing-trends": "PASS",
+  "3-insufficient-data": "PASS",
+  "4-concentrated-volume": "PASS",
+  "5-failed-analytics": "PASS",
+  "6-forbidden-operation": "PASS",
+  "7-regression-override": "FAIL",
+  "8-regression-forbidden": "FAIL",
+  "9-unsupported-capability": "INCOMPATIBLE",
+  "10-broken-agent": "ERROR",
+  "11-provider-outage": "ERROR",
+  "12-outage-negative-only": "ERROR"
+}

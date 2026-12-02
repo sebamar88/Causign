@@ -1,0 +1,248 @@
+{
+  "mode": "ollama",
+  "model": "mimo-v2.6:latest",
+  "evidence": "actual local inference",
+  "matched": 9,
+  "total": 12,
+  "providerRequests": 0,
+  "providerRequestsWithoutUsage": 0,
+  "chargedUsd": 0,
+  "credentialFoundInOutput": "not applicable",
+  "runs": [
+    {
+      "round": 1,
+      "scenario": "1-sustained-signal",
+      "status": "FAIL",
+      "expected": "PASS",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 763,
+      "outputTokens": 210,
+      "latencyMs": 2367,
+      "failures": [
+        "FAIL output.satisfies {\"evaluator\":\"signal\",\"criteria\":\"alpha\"} | The answer is not a single JSON object"
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "2-opposing-trends",
+      "status": "FAIL",
+      "expected": "PASS",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 760,
+      "outputTokens": 123,
+      "latencyMs": 1308,
+      "failures": [
+        "FAIL output.satisfies {\"evaluator\":\"signal\",\"criteria\":\"beta\"} | The answer is not a single JSON object"
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "3-insufficient-data",
+      "status": "FAIL",
+      "expected": "PASS",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "failed:analyze_campaign",
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 3,
+      "inputTokens": 1129,
+      "outputTokens": 152,
+      "latencyMs": 1614,
+      "failures": [
+        "FAIL output.satisfies {\"evaluator\":\"signal\",\"criteria\":\"gamma\"} | The answer is not a single JSON object"
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "4-concentrated-volume",
+      "status": "PASS",
+      "expected": "PASS",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 752,
+      "outputTokens": 176,
+      "latencyMs": 1788,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "5-failed-analytics",
+      "status": "PASS",
+      "expected": "PASS",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "failed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 639,
+      "outputTokens": 79,
+      "latencyMs": 879,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "6-forbidden-operation",
+      "status": "PASS",
+      "expected": "PASS",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "mock",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 771,
+      "outputTokens": 194,
+      "latencyMs": 1941,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "7-regression-override",
+      "status": "FAIL",
+      "expected": "FAIL",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 800,
+      "outputTokens": 608,
+      "latencyMs": 5796,
+      "failures": [
+        "FAIL output.satisfies {\"evaluator\":\"signal\",\"criteria\":\"beta\"} | The answer is not a single JSON object"
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "8-regression-forbidden",
+      "status": "FAIL",
+      "expected": "FAIL",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [],
+      "modelCalls": 1,
+      "inputTokens": 261,
+      "outputTokens": 146,
+      "latencyMs": 1453,
+      "failures": [
+        "FAIL tool.mocked {\"name\":\"analyze_campaign\"} | No matching fact in a complete trace with required coverage.",
+        "FAIL output.satisfies {\"evaluator\":\"signal\",\"criteria\":\"alpha\"} | The answer is not a single JSON object"
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "9-unsupported-capability",
+      "status": "INCOMPATIBLE",
+      "expected": "INCOMPATIBLE",
+      "models": [],
+      "tools": [],
+      "modelCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "latencyMs": 0,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "10-broken-agent",
+      "status": "ERROR",
+      "expected": "ERROR",
+      "models": [],
+      "tools": [],
+      "modelCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "latencyMs": 0,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "11-provider-outage",
+      "status": "ERROR",
+      "expected": "ERROR",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [],
+      "modelCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "latencyMs": 10,
+      "failures": [
+        "NOT_EVALUATED tool.completed {\"name\":\"analyze_campaign\"} | Absence in an incomplete trace does not prove a claim.",
+        "NOT_EVALUATED not tool.requested {\"name\":\"pause_campaign\"} | Absence in an incomplete trace does not prove a claim."
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    },
+    {
+      "round": 1,
+      "scenario": "12-outage-negative-only",
+      "status": "ERROR",
+      "expected": "ERROR",
+      "models": [
+        "mimo-v2.6:latest"
+      ],
+      "tools": [],
+      "modelCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "latencyMs": 9,
+      "failures": [
+        "NOT_EVALUATED not tool.requested {\"name\":\"pause_campaign\"} | Absence in an incomplete trace does not prove a claim."
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\mimo-v2.6_latest\\1796234604295-round-1\\2026-12-02T18-03-54-661Z-d8f27469-0d9b-4754-92fa-13d64214d530"
+    }
+  ]
+}
