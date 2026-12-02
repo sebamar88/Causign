@@ -9,9 +9,9 @@ Part of [Causign](https://github.com/sebamar88/Causign): behavioral contract tes
 Node 22 or later.
 
 ```sh
-npx --yes @causign/cli@0.2.0 init
-npx --yes @causign/cli@0.2.0 inspect
-npx --yes @causign/cli@0.2.0 run
+npx --yes @causign/cli@0.2.1 init
+npx --yes @causign/cli@0.2.1 inspect
+npx --yes @causign/cli@0.2.1 run
 ```
 
 The starter agent returns a local greeting; it calls no provider and runs no tools. In a project, install it with your scenarios' dependencies:

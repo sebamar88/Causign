@@ -9,7 +9,7 @@
 <p align="center"><sub>Causign checks the tool calls your instrumented adapter reports. It does not see calls made outside the adapter and is not a sandbox.</sub></p>
 <p align="center"><a href="docs/getting-started.md">Get started</a> · <a href="docs/scenarios.md">Write scenarios</a> · <a href="docs/adapters.md">Connect an agent</a> · <a href="docs/ci.md">Run in CI</a> · <a href="docs/README.md">Documentation</a></p>
 
-> **0.2.0 is a developer preview.** Upgrading from 0.1.x includes breaking
+> **0.2.x is a developer preview.** Upgrading from 0.1.x includes breaking
 > changes and security fixes: read the
 > [release notes](docs/release-0.2.0.md) and
 > [readiness report](docs/audit/RELEASE_READINESS.md).
@@ -108,15 +108,15 @@ Adapters declare capabilities. Unsupported requirements produce `INCOMPATIBLE` b
 From a new directory, use Node **22+** and one of these executors:
 
 ```sh
-npx --yes @causign/cli@0.2.0 init
-npx --yes @causign/cli@0.2.0 inspect
-npx --yes @causign/cli@0.2.0 run
+npx --yes @causign/cli@0.2.1 init
+npx --yes @causign/cli@0.2.1 inspect
+npx --yes @causign/cli@0.2.1 run
 ```
 
 | Executor | Equivalent command (replace `init` with `inspect` or `run`) |
 | -------- | ----------------------------------------------------------- |
-| pnpm dlx | `pnpm dlx @causign/cli@0.2.0 init`                          |
-| pnpx     | `pnpx @causign/cli@0.2.0 init`                              |
+| pnpm dlx | `pnpm dlx @causign/cli@0.2.1 init`                          |
+| pnpx     | `pnpx @causign/cli@0.2.1 init`                              |
 
 These executors download/cache the CLI without adding it to project dependencies.
 The starter requires no local SDK. Scenarios that import `@causign/sdk` need that
@@ -129,7 +129,7 @@ Use Node **22+**. In a new project:
 
 ```sh
 pnpm init
-pnpm add -D @causign/cli@0.2.0 @causign/sdk@0.2.0
+pnpm add -D @causign/cli@0.2.1 @causign/sdk@0.2.1
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run

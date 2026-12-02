@@ -1,5 +1,8 @@
 import { it, expect } from "vitest";
-import { planPublication } from "./publish-packages.mjs";
+import {
+  planPublication,
+  requireTrustedPublishing,
+} from "./publish-packages.mjs";
 const pkg = (name, dependencies = {}) => ({
   name: `@causign/${name}`,
   version: "0.1.2",
@@ -41,4 +44,10 @@ it("rejects dependency cycles", async () => {
 });
 it("returns an empty plan for a previously completed release", async () => {
   expect(await planPublication([pkg("core")], async () => true)).toEqual([]);
+});
+it("publishes only where GitHub can issue an identity token", () => {
+  expect(() => requireTrustedPublishing({})).toThrow("id-token: write");
+  expect(() =>
+    requireTrustedPublishing({ ACTIONS_ID_TOKEN_REQUEST_URL: "https://x" }),
+  ).not.toThrow();
 });

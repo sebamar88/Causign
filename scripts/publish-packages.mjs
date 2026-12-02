@@ -30,6 +30,13 @@ export async function planPublication(packages, exists) {
   return pending;
 }
 
+export function requireTrustedPublishing(env) {
+  if (!env.ACTIONS_ID_TOKEN_REQUEST_URL)
+    throw new Error(
+      "Publishing uses npm trusted publishing: run it from the GitHub workflow with id-token: write.",
+    );
+}
+
 async function registryHas(pkg) {
   const url = `https://registry.npmjs.org/${encodeURIComponent(pkg.name)}/${encodeURIComponent(pkg.version)}`;
   const response = await fetch(url, {
@@ -79,8 +86,7 @@ async function main() {
     throw new Error(
       "Publishing script requires the Linux release runner; use --dry-run locally.",
     );
-  if (!process.env.NODE_AUTH_TOKEN)
-    throw new Error("NPM_TOKEN is required for publishing.");
+  requireTrustedPublishing(process.env);
   const archiveRoot = await mkdtemp(join(tmpdir(), "causign-publish-"));
   try {
     for (const pkg of pending) {

@@ -1,8 +1,13 @@
 {
   "name": "@causign/protocol",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Language-neutral wire protocol and schemas for Causign agent testing",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebamar88/Causign.git",
+    "directory": "packages/protocol"
+  },
   "type": "module",
   "exports": {
     ".": {

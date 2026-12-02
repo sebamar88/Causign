@@ -54,7 +54,31 @@ describe("lockstep versions", () => {
       for (const [, version] of announced) found.set(file, version);
     }
     expect(Object.fromEntries(found)).toEqual(
-      Object.fromEntries([...found.keys()].map((key) => [key, "0.2.0"])),
+      Object.fromEntries([...found.keys()].map((key) => [key, "0.2.1"])),
     );
+  });
+});
+
+// npm accepts the workflow's identity instead of a stored token.
+describe("trusted publishing", () => {
+  it("asks for an identity token and holds no npm token", async () => {
+    const workflow = await readFile(".github/workflows/publish.yml", "utf8");
+    expect(workflow).toContain("id-token: write");
+    expect(workflow).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN/);
+    // Older releases of setup-node export a placeholder token.
+    expect(workflow).toContain("actions/setup-node@v7");
+  });
+
+  it("names this repository in every package, as npm requires", async () => {
+    for (const dir of await readdir("packages")) {
+      const { repository } = JSON.parse(
+        await readFile(`packages/${dir}/package.json`, "utf8"),
+      );
+      expect(repository, dir).toEqual({
+        type: "git",
+        url: "git+https://github.com/sebamar88/Causign.git",
+        directory: `packages/${dir}`,
+      });
+    }
   });
 });
