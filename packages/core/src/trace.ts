@@ -5,7 +5,7 @@ import type {
   ProtocolMessage,
   Diagnostic,
 } from "@causign/protocol";
-import { redactText } from "./redact.js";
+import { redactText, redactRaw } from "./redact.js";
 export class TraceCollector {
   readonly trace: Trace;
   private bytes = 0;
@@ -61,7 +61,7 @@ export class TraceCollector {
       redactText(value, this.secrets, diagnostic.truncated);
     const raw =
       diagnostic.rawFrame !== undefined
-        ? clean(diagnostic.rawFrame)
+        ? redactRaw(diagnostic.rawFrame, this.secrets, diagnostic.truncated)
         : undefined;
     const preview = raw !== undefined ? diagnosticPreview(raw) : undefined;
     const full = clean(diagnostic.message);

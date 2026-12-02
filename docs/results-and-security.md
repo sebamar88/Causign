@@ -114,6 +114,9 @@ Redaction is **not** a guarantee for:
 - Expected values you write into assertions are your own text; matching secret
   values in them are redacted only in result and plan copies.
 
+`executePlan` applies the same checks as a scenario: a plan needs at least one
+assertion, and an assertion about the absence of an undeclared tool is `ERROR`.
+
 `executePlan` receives an already open connection. Plans produced by Causign hold
 placeholders, so open the process from your configuration, never from a plan.
 
@@ -123,6 +126,26 @@ agent directory, write an explicit path such as `./agent.exe`. An absolute
 `PATH` entry inside a project, such as `node_modules/.bin` added by package
 scripts, is still trusted. This does not protect against DLL planting or a
 modified `PATH`.
+
+## After the run
+
+When the run ends, the runner closes the agent's input and keeps reading until
+the process has ended. Anything it still sends is a protocol violation and the
+scenario is not a `PASS`. An agent that has not exited within
+`terminationGraceMs` (1 s) is terminated.
+
+| Diagnostic          | Meaning                                             |
+| ------------------- | --------------------------------------------------- |
+| `agent-failure`     | The message of the error that failed the run        |
+| `lingering-process` | The agent did not exit and was terminated           |
+| `agent-exit`        | It exited with an error or a signal after the run   |
+| `output-not-closed` | Its output stayed open, for example held by a child |
+
+The last three do not change the status. The `serveAgent` redirect of
+`console.log` to stderr stays in place after it returns.
+
+A line that is not a protocol message is also searched for secrets written with
+the JSON escapes `\/` and `\uXXXX`; if one is found, the saved line is decoded.
 
 ## Logs in artifacts
 

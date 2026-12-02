@@ -6,12 +6,18 @@
 // support-agent.mjs
 import { serveAgent } from "@causign/sdk";
 
-await serveAgent(async (input, context) => {
-  return context.callTool("lookup", input, async () => ({
-    customer: "Local fixture",
-  }));
-});
+await serveAgent(
+  async (input, context) => {
+    return context.callTool("lookup", input, async () => ({
+      customer: "Local fixture",
+    }));
+  },
+  { tools: ["lookup"] },
+);
 ```
+
+List in `tools` every tool the agent can request. Without it, a misspelled name
+in an assertion such as `not.toHaveBeenExecuted` passes unnoticed.
 
 Configure Node to run this file and use [the lookup scenario](scenarios.md).
 The static mock replaces the implementation. Put side effects inside the
@@ -70,7 +76,7 @@ await serveAgent(
       const result = await generateText({
         model, // the instrumented ones, not your originals
         tools,
-        prompt: input.question,
+        prompt: (input as { question: string }).question,
         temperature: 0.2,
         stopWhen: isStepCount(5),
         abortSignal: signal,

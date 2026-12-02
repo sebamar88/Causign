@@ -19,7 +19,13 @@ import {
   type Diagnostic,
 } from "@causign/protocol";
 import { messageEvidence } from "./assertions/output.js";
-import { prepareScenario, negotiateScenario, checkBounds } from "./compile.js";
+import {
+  prepareScenario,
+  negotiateScenario,
+  checkBounds,
+  unknownTools,
+  unprovable,
+} from "./compile.js";
 import {
   openProcess,
   defaultTransportLimits,
@@ -36,6 +42,7 @@ import { TraceCollector } from "./trace.js";
 import {
   longestFirst,
   redactText,
+  redactRaw,
   redactPlan,
   redactResult,
   redactTrace,
@@ -109,7 +116,7 @@ function frameProblem(
   if (frame.diagnostic?.kind !== "invalid-json")
     return frame.diagnostic?.message ?? "Invalid frame";
   // Redact before shortening, or a cut secret would no longer be recognized.
-  const line = redactText(frame.raw, secrets, frame.truncated).slice(0, 200);
+  const line = redactRaw(frame.raw, secrets, frame.truncated).slice(0, 200);
   return `Frame is not JSON. The agent wrote this to stdout, which carries the protocol: ${JSON.stringify(line)}. Write logs to stderr before serveAgent starts`;
 }
 /** What the process itself can say about a failure to start talking. */
@@ -347,6 +354,10 @@ async function executePlanWith(
   let context: Context | undefined;
   try {
     plan = structuredClone(validatePlan(input));
+    if (!plan.assertions.length)
+      throw new Error(
+        "This plan declares no assertions, so it cannot verify anything",
+      );
     plan.assertions.forEach(checkBounds);
     if (plan.unmockedTools === undefined && plan.interceptions.length)
       throw new Error(
@@ -374,6 +385,8 @@ async function executePlanWith(
       )
     )
       throw new Error("Connection capabilities differ from immutable plan");
+    const unknown = unknownTools(plan.assertions, h.ready);
+    if (unknown.length) throw new Error(unprovable(unknown));
     await options.onPlan?.(structuredClone(redactPlan(plan, secrets)));
     return await executeConfigured(plan, connection, options, context, secrets);
   } catch (e) {
@@ -503,9 +516,20 @@ async function executeConfigured(
             message: message.payload.error.message,
             messageId: message.id,
           });
+        if (message.type === "run.failed")
+          collector.diagnostic({
+            kind: "agent-failure",
+            message: message.payload.error.message,
+            messageId: message.id,
+          });
         if (message.type === "run.cancelled" || message.type === "run.errored")
-          error = true; // Drain already queued frames before closing so late transitions remain violations.
-        deadline.arm(limits.terminationGraceMs);
+          error = true;
+        // Read on until the agent has ended, so that anything it still reports
+        // remains a violation. The deadline only guards a pipe that stays open.
+        if (connection.shutdown) {
+          connection.shutdown();
+          deadline.arm(limits.terminationGraceMs + 2000);
+        } else deadline.arm(limits.terminationGraceMs);
         continue;
       }
       if (message.type === "tool.requested" && message.payload.intercepted) {
@@ -567,7 +591,11 @@ async function executeConfigured(
     }
   } catch (e) {
     if (trace.terminal && reason(e) === "timeout") {
-      /* A valid terminal permits bounded cleanup of an idle process. */
+      collector.diagnostic({
+        kind: "output-not-closed",
+        message:
+          "The agent's output was still open after the run; later writes were not read",
+      });
     } else {
       error = true;
       trace.completeness = "incomplete";
@@ -602,6 +630,19 @@ async function executeConfigured(
     deadline.dispose();
     await connection.close();
   }
+  const exit = connection.exit;
+  if (exit?.terminated)
+    collector.diagnostic({
+      kind: "lingering-process",
+      message: "The agent did not exit after the run and was terminated",
+    });
+  else if (!error && trace.terminal && (exit?.code || exit?.signal))
+    collector.diagnostic({
+      kind: "agent-exit",
+      message: exit.signal
+        ? `The agent was ended by ${exit.signal} after the run`
+        : `The agent exited with code ${exit.code} after the run`,
+    });
   if (connection.stderr.totalBytes)
     collector.diagnostic({
       kind: "stderr",

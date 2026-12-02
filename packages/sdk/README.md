@@ -38,10 +38,14 @@ Run it with [`@causign/cli`](https://www.npmjs.com/package/@causign/cli).
 ```js
 import { serveAgent } from "@causign/sdk";
 
-await serveAgent(async (input, context) =>
-  context.callTool("customer.lookup", input, async () => ({ name: "Ada" })),
+await serveAgent(
+  async (input, context) =>
+    context.callTool("customer.lookup", input, async () => ({ name: "Ada" })),
+  { tools: ["customer.lookup"] },
 );
 ```
+
+List in `tools` every tool the agent can request, so that a misspelled name in an assertion is an `ERROR` instead of a silent pass.
 
 Put side effects inside the `callTool` implementation: a mocked or rejected call never runs it. Anything your code does outside `callTool` is not observed. When a model or provider call fails, throw `providerFailure(error)` so the run reads `ERROR` instead of `FAIL`.
 
