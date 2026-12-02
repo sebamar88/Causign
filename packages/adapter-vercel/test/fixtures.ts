@@ -33,6 +33,11 @@ export function harness(mock?: unknown) {
     requestApproval: async () => {
       throw Error("unsupported");
     },
+    declineTool: (name, input) =>
+      void messages.push({ type: "tool.declined", name, input }),
+    unobservable(reason) {
+      throw Error(reason);
+    },
     rejectTool() {
       throw Error("unsupported");
     },

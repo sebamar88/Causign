@@ -43,20 +43,131 @@ await serveAgent(
 );
 ```
 
-`model` and `tools` belong to your application. Compatibility is exactly
-`ai@7.0.127`. Input accepts either `{ prompt: 'hello' }` or nonempty user/assistant
-text `messages`. Output is `{ text: string }`. Always use `vercelBridgeOptions`.
+`model` and `tools` belong to your application. Supported: `ai`
+`>=7.0.100 <7.1.0` (7.0.100, 7.0.127, 7.0.150 and 7.0.187 pass the adapter and
+acceptance tests with mock models; 7.0.0 and 7.0.50 fail two of them). Input accepts either
+`{ prompt: 'hello' }` or nonempty user/assistant text `messages`. Output is
+`{ text: string }`. Always use `vercelBridgeOptions`.
 
-| Supported                                                | Outside this adapter's MVP      |
-| -------------------------------------------------------- | ------------------------------- |
-| Output, messages, actual provider calls, available usage | Cost estimation                 |
-| Local tool request/execution/result/rejection evidence   | Native approvals                |
-| Tool interception and cooperative cancellation           | Streaming or model interception |
+### Keep your own agent code
+
+`createVercelAdapter` builds its own `ToolLoopAgent`. To test the calls your
+application really makes, with its settings and output shape, use
+`createVercelHandler`:
+
+```ts
+import { generateText, isStepCount } from "ai";
+import { serveAgent } from "@causign/sdk";
+import {
+  createVercelHandler,
+  vercelBridgeOptions,
+} from "@causign/adapter-vercel";
+
+await serveAgent(
+  createVercelHandler(
+    { model, tools },
+    async ({ input, model, tools, signal, onStepEnd }) => {
+      const result = await generateText({
+        model, // the instrumented ones, not your originals
+        tools,
+        prompt: input.question,
+        temperature: 0.2,
+        stopWhen: isStepCount(5),
+        abortSignal: signal,
+        onStepEnd,
+      });
+      return { answer: result.text };
+    },
+  ),
+  vercelBridgeOptions,
+);
+```
+
+`streamText` works too; consume the stream before returning. Rules:
+
+- Pass `onStepEnd`; without it a request with invalid arguments reads `ERROR`
+  instead of being recorded as rejected.
+- Use the `model` and `tools` passed to your function. A call that is neither run
+  through them nor reported invalid ends in `ERROR`, and so does an extra tool
+  of your own.
+- A tool your own code calls directly, outside a model request, is not
+  observed at all. If the instrumented model is never called, or
+  a stream is left unfinished, the result is `ERROR`.
+- One model per handler, and model calls one after another. Concurrent calls that
+  both request tools end in `ERROR`.
+- If the last model call failed, the result is `ERROR` even when your code
+  recovered with a fallback answer. Retries that succeed are fine.
+
+| Supported                                        | Not supported              |
+| ------------------------------------------------ | -------------------------- |
+| `generateText`, `streamText`, your call settings | Cost estimation            |
+| Messages (quickstart only), model calls, usage   | Native approvals           |
+| Tool intent, execution, result, rejection        | Embedding and image models |
+| Tool interception and cooperative cancellation   | Mocking model responses    |
 
 Tools need local execute functions and JSON values. Provider/declaration-only
 tools, `needsApproval`, async generators and async iterable results are
 unsupported. Cancellation cannot stop functions that ignore the signal.
-Read [the full compatibility reference](../packages/adapter-vercel/README.md).
+Read [the compatibility reference](../packages/adapter-vercel/README.md).
+
+## When the agent fails
+
+An exception from a handler is a failure of the agent: `FAIL`. When the run could
+not be judged, report it, and the result is `ERROR`:
+
+```ts
+import { providerFailure } from "@causign/sdk";
+
+try {
+  return await callMyModel(input);
+} catch (error) {
+  throw providerFailure(error); // only around model or provider calls
+}
+```
+
+The Vercel adapter does this for model calls. Codes: `provider-unavailable`,
+`provider-rate-limited`, `provider-authentication`, `provider-timeout`,
+`provider-error`. Anything thrown out of a tool run through `callTool` stays
+behavior (`FAIL`), whatever it is labelled. See
+[status semantics](results-and-security.md#status-semantics).
+
+## Logs
+
+`serveAgent` keeps stdout for the protocol and sends `console.log` and other
+`process.stdout` writes to stderr. Two cases remain: output printed **before**
+`serveAgent` is called (including by imports), and writes that bypass
+`process.stdout` (file descriptor 1, child processes with inherited stdio). Both
+end in `ERROR`; the first line printed is shown.
+
+## Tool values and evidence
+
+`callTool` passes inputs to your implementation unchanged and returns or throws
+exactly what it did. The trace stores a JSON copy using `JSON.stringify` rules:
+`undefined` properties are dropped, dates become strings, `Map` and `Set` become
+`{}`, and non-finite numbers become `null`. A value that cannot be recorded
+(cyclic, `BigInt`, own enumerable getters, nested more than 100 levels, or too
+large) is stored as `{ "causign.unrecorded": "reason" }`. As with any
+`JSON.stringify`, `toJSON` methods and the getters they read **do run** while the
+copy is made; if yours change the object, the agent sees the change. Error
+messages longer than 4096 characters are replaced by a note, not shortened. The
+final run output and approval inputs must still be plain JSON. If a tool or
+approval request cannot be recorded at all, the scenario ends in `ERROR`.
+
+**Upgrade packages together.** `@causign/adapter-vercel` 0.1.1 does not report
+rejected tool requests. A newer SDK refuses its bridge options, and a newer
+runner reports `INCOMPATIBLE` for scenarios that need tool-request evidence from
+it. With 0.1.1 of the runner, SDK **and** adapter, nothing can detect this:
+"never requested" assertions can pass falsely. A newer adapter with an older SDK
+refuses to run. A 0.1.1 runner with a newer adapter reports `ERROR` if the model
+makes an invalid call to a mocked tool.
+
+Adapter authors: report a request that will never execute with
+`context.declineTool(name, input, reason)`. End the run with
+`context.unobservable(reason)` when something happened that you cannot see; the
+scenario becomes `ERROR`. The Vercel adapter does both: invalid arguments
+(`invalid-arguments:`), unregistered names (`unknown-tool:`) and calls the AI
+SDK skipped (`not-executed:`) appear as requested then rejected, and
+provider-executed tools end in `ERROR`.
 
 ## Other languages
 

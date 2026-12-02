@@ -14,6 +14,7 @@ export const knownCapabilities: ReadonlySet<string> = new Set([
   "control.cancel",
   "control.approvals",
   "intercept.tools",
+  "intercept.all",
 ]);
 export type NegotiationResult =
   | { status: "READY"; protocol: "causign/1"; capabilities: string[] }
@@ -36,6 +37,7 @@ export function negotiate(
   const advertised = new Set(ready.payload.capabilities);
   for (const [capability, dependencies] of [
     ["intercept.tools", ["observe.toolRequests", "observe.toolResults"]],
+    ["intercept.all", ["intercept.tools", "observe.toolRejections"]],
     ["control.approvals", ["observe.approvals"]],
   ] as const) {
     if (
@@ -50,8 +52,18 @@ export function negotiate(
   const capabilities = [...advertised].filter((capability) =>
     knownCapabilities.has(capability),
   );
+  // @causign/adapter-vercel 0.1.1 claims to observe tool requests but omits the
+  // ones it never executes. Every fixed version also advertises intercept.all.
+  const outdatedVercel =
+    ready.payload.adapter.name === "causign-vercel" &&
+    !advertised.has("intercept.all");
   const missingCapabilities = [...new Set(required)].filter(
-    (capability) => !capabilities.includes(capability),
+    (capability) =>
+      !capabilities.includes(capability) ||
+      (outdatedVercel &&
+        ["observe.toolRequests", "observe.toolRejections"].includes(
+          capability,
+        )),
   );
   if (!ready.payload.supportedVersions.includes("causign/1"))
     return {
@@ -62,7 +74,9 @@ export function negotiate(
   if (missingCapabilities.length)
     return {
       status: "INCOMPATIBLE",
-      reason: "Missing required capabilities",
+      reason: outdatedVercel
+        ? "Missing required capabilities. This @causign/adapter-vercel does not report rejected tool requests; upgrade it together with @causign/sdk"
+        : "Missing required capabilities",
       missingCapabilities,
     };
   return { status: "READY", protocol: "causign/1", capabilities };

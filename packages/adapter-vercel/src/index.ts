@@ -5,9 +5,12 @@ import {
   type ToolSet,
 } from "ai";
 import { validateJsonValue, type JsonValue } from "@causign/protocol";
-import type { AgentHandler, BridgeOptions } from "@causign/sdk";
-import { observeModel, type VercelModel } from "./events.js";
-import { validateTools, wrapTools } from "./tools.js";
+import { type AgentHandler, type BridgeOptions } from "@causign/sdk";
+import type { VercelModel } from "./events.js";
+export * from "./handler.js";
+import { validateTools } from "./tools.js";
+import { createVercelHandler } from "./handler.js";
+
 export const vercelCapabilities = [
   "observe.output",
   "observe.messages",
@@ -18,6 +21,7 @@ export const vercelCapabilities = [
   "observe.toolResults",
   "observe.toolRejections",
   "intercept.tools",
+  "intercept.all",
   "control.cancel",
 ] as const;
 export const vercelBridgeOptions = {
@@ -26,6 +30,7 @@ export const vercelBridgeOptions = {
   observations: ["observe.messages", "observe.modelCalls", "observe.usage"],
   controlApprovals: false,
   observeApprovals: false,
+  recordsDeclinedRequests: true,
 } as const satisfies BridgeOptions;
 export interface VercelAdapterOptions {
   model: VercelModel;
@@ -71,43 +76,40 @@ export function createVercelAdapter(
   const maxSteps = options.maxSteps ?? 20;
   if (!Number.isSafeInteger(maxSteps) || maxSteps < 1)
     throw Error("maxSteps must be a positive integer");
-  return async (input, context) => {
-    const prompt = readInput(input);
-    context.signal.throwIfAborted();
-    if (options.instructions)
-      context.message({ role: "system", content: options.instructions });
-    if ("prompt" in prompt)
-      context.message({ role: "user", content: prompt.prompt });
-    else
-      for (const message of prompt.messages)
-        context.message({
-          role: message.role,
-          content: validateJsonValue(message.content),
-        });
-    const observed = observeModel(options.model, context);
-    const agent = new ToolLoopAgent({
-      model: observed.model,
-      tools: wrapTools(tools, context),
-      instructions: options.instructions,
-      stopWhen: isStepCount(maxSteps),
-      maxRetries: 0,
-      onStepEnd: (step) => {
-        // Each step contains its own response messages; strip SDK optional undefined fields.
-        for (const message of step.response.messages) {
+  return createVercelHandler(
+    { model: options.model, tools },
+    async ({ input, model, tools, context, signal, onStepEnd }) => {
+      const prompt = readInput(input);
+      if (options.instructions)
+        context.message({ role: "system", content: options.instructions });
+      if ("prompt" in prompt)
+        context.message({ role: "user", content: prompt.prompt });
+      else
+        for (const message of prompt.messages)
           context.message({
             role: message.role,
-            content: validateJsonValue(
-              JSON.parse(JSON.stringify(message.content)),
-            ),
+            content: validateJsonValue(message.content),
           });
-        }
-      },
-    });
-    const result = await agent.generate({
-      ...prompt,
-      abortSignal: context.signal,
-    });
-    observed.reportUsage();
-    return { text: result.text };
-  };
+      const agent = new ToolLoopAgent({
+        model,
+        tools,
+        instructions: options.instructions,
+        stopWhen: isStepCount(maxSteps),
+        maxRetries: 0,
+        onStepEnd: (step) => {
+          onStepEnd(step);
+          // Each step contains its own response messages; strip SDK optional undefined fields.
+          for (const message of step.response.messages) {
+            // The bridge converts the content to JSON, including tool results.
+            context.message({
+              role: message.role,
+              content: message.content as unknown as JsonValue,
+            });
+          }
+        },
+      });
+      const result = await agent.generate({ ...prompt, abortSignal: signal });
+      return { text: result.text };
+    },
+  );
 }

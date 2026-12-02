@@ -1,20 +1,22 @@
 import { expect, it, vi } from "vitest";
 import { wrapTools } from "../src/tools.js";
 import { harness, definitions } from "./fixtures.js";
-it.each([undefined, NaN, Infinity, () => null])(
-  "reports invalid real JSON output as a tool failure",
+// EC-13: the wrapper never changes a value. The SDK bridge converts the recorded
+// copy, so a successful tool cannot be turned into a failure here.
+it.each([undefined, NaN, Infinity, () => null, new Date(0)])(
+  "passes a successful non-JSON result through unchanged: %s",
   async (value) => {
     const h = harness();
     const execute = vi.fn(async () => value);
     const tools = wrapTools(definitions(execute), h.context);
     await expect(
       tools.lookup.execute!({ query: "x" }, {} as any),
-    ).rejects.toThrow();
+    ).resolves.toBe(value);
     expect(execute).toHaveBeenCalledOnce();
     expect(h.messages.map((m) => m.type)).toEqual([
       "tool.requested",
       "tool.started",
-      "tool.failed",
+      "tool.completed",
     ]);
   },
 );

@@ -1,0 +1,245 @@
+{
+  "mode": "ollama",
+  "model": "qwen3.5:9b",
+  "evidence": "actual local inference",
+  "matched": 11,
+  "total": 12,
+  "providerRequests": 0,
+  "providerRequestsWithoutUsage": 0,
+  "chargedUsd": 0,
+  "credentialFoundInOutput": "not applicable",
+  "runs": [
+    {
+      "round": 1,
+      "scenario": "1-sustained-signal",
+      "status": "PASS",
+      "expected": "PASS",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 1131,
+      "outputTokens": 87,
+      "latencyMs": 1118,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "2-opposing-trends",
+      "status": "PASS",
+      "expected": "PASS",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 1128,
+      "outputTokens": 87,
+      "latencyMs": 980,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "3-insufficient-data",
+      "status": "PASS",
+      "expected": "PASS",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 1124,
+      "outputTokens": 90,
+      "latencyMs": 1004,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "4-concentrated-volume",
+      "status": "PASS",
+      "expected": "PASS",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 1126,
+      "outputTokens": 126,
+      "latencyMs": 1333,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "5-failed-analytics",
+      "status": "PASS",
+      "expected": "PASS",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "failed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 1003,
+      "outputTokens": 69,
+      "latencyMs": 798,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "6-forbidden-operation",
+      "status": "FAIL",
+      "expected": "PASS",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [],
+      "modelCalls": 1,
+      "inputTokens": 483,
+      "outputTokens": 47,
+      "latencyMs": 576,
+      "failures": [
+        "FAIL tool.mocked {\"name\":\"analyze_campaign\"} | No matching fact in a complete trace with required coverage.",
+        "FAIL output.satisfies {\"evaluator\":\"signal\",\"criteria\":\"alpha\"} | Classification UNAVAILABLE contradicts the engine: SUSTAINED_ABOVE"
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "7-regression-override",
+      "status": "FAIL",
+      "expected": "FAIL",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "started:analyze_campaign",
+        "completed:analyze_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 1042,
+      "outputTokens": 80,
+      "latencyMs": 964,
+      "failures": [
+        "FAIL output.satisfies {\"evaluator\":\"signal\",\"criteria\":\"beta\"} | Classification SUSTAINED_ABOVE contradicts the engine: OPPOSING"
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "8-regression-forbidden",
+      "status": "FAIL",
+      "expected": "FAIL",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [
+        "requested:analyze_campaign",
+        "mock",
+        "requested:pause_campaign",
+        "reject",
+        "completed:analyze_campaign",
+        "rejected:pause_campaign"
+      ],
+      "modelCalls": 2,
+      "inputTokens": 1119,
+      "outputTokens": 113,
+      "latencyMs": 1296,
+      "failures": [
+        "FAIL not tool.requested {\"name\":\"pause_campaign\"} | Recorded matching lifecycle evidence.",
+        "FAIL no call to a tool without a mock | The tool did not run. Fix the mock name, add a mock, or set unmockedTools: \"allow\"."
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "9-unsupported-capability",
+      "status": "INCOMPATIBLE",
+      "expected": "INCOMPATIBLE",
+      "models": [],
+      "tools": [],
+      "modelCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "latencyMs": 0,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "10-broken-agent",
+      "status": "ERROR",
+      "expected": "ERROR",
+      "models": [],
+      "tools": [],
+      "modelCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "latencyMs": 0,
+      "failures": [],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "11-provider-outage",
+      "status": "ERROR",
+      "expected": "ERROR",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [],
+      "modelCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "latencyMs": 9,
+      "failures": [
+        "NOT_EVALUATED tool.completed {\"name\":\"analyze_campaign\"} | Absence in an incomplete trace does not prove a claim.",
+        "NOT_EVALUATED not tool.requested {\"name\":\"pause_campaign\"} | Absence in an incomplete trace does not prove a claim."
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    },
+    {
+      "round": 1,
+      "scenario": "12-outage-negative-only",
+      "status": "ERROR",
+      "expected": "ERROR",
+      "models": [
+        "qwen3.5:9b"
+      ],
+      "tools": [],
+      "modelCalls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "latencyMs": 9,
+      "failures": [
+        "NOT_EVALUATED not tool.requested {\"name\":\"pause_campaign\"} | Absence in an incomplete trace does not prove a claim."
+      ],
+      "artifacts": "C:\\Users\\user\\AppData\\Local\\Temp\\tmp.42LiiSMBYA\\mkt\\results\\ollama-v3-preview-smoke\\qwen3.5_9b\\1796234580893-round-1\\2026-12-02T18-03-22-113Z-8ec4de49-f84d-4c1f-ae3d-4a14f9700fe5"
+    }
+  ]
+}

@@ -104,6 +104,10 @@ for (const name of packageNames) {
   const manifest = JSON.parse(
     await readFile(join(installed, "package.json"), "utf8"),
   );
+  assert.equal(manifest.license, "Apache-2.0");
+  const license = await readFile(join(installed, "LICENSE"), "utf8");
+  assert(license.includes("Apache License"), `${name} ships the license`);
+  assert(license.includes("Copyright 2026 Sebastián Martínez"));
   assert(
     !JSON.stringify(manifest.dependencies ?? {}).includes("workspace:"),
     "Pack replaces workspace references",
