@@ -5,20 +5,20 @@
 In a new directory, no project installation is needed for the starter:
 
 ```sh
-npx --yes @causign/cli@0.1.0 init
-npx --yes @causign/cli@0.1.0 inspect
-npx --yes @causign/cli@0.1.0 run
+npx --yes @causign/cli@0.2.0 init
+npx --yes @causign/cli@0.2.0 inspect
+npx --yes @causign/cli@0.2.0 run
 ```
 
 Equivalent pnpm commands:
 
 ```sh
-pnpm dlx @causign/cli@0.1.0 init
-pnpm dlx @causign/cli@0.1.0 inspect
-pnpm dlx @causign/cli@0.1.0 run
+pnpm dlx @causign/cli@0.2.0 init
+pnpm dlx @causign/cli@0.2.0 inspect
+pnpm dlx @causign/cli@0.2.0 run
 ```
 
-Or use `pnpx @causign/cli@0.1.0 init`, replacing `init`
+Or use `pnpx @causign/cli@0.2.0 init`, replacing `init`
 with `inspect` or `run` as needed. Pinning the version makes the intended CLI
 release explicit. Downloads are cached by the executor; these commands do not
 add the CLI to project dependencies. pnpm may update its release-age exceptions
@@ -37,14 +37,14 @@ Use Node 22+ and a new project directory:
 
 ```sh
 pnpm init
-pnpm add -D @causign/cli@0.1.0 @causign/sdk@0.1.0
+pnpm add -D @causign/cli@0.2.0 @causign/sdk@0.2.0
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run
 ```
 
 Expected: PASS sample-greeting, exit 0, with plan/trace/results under
-`.causign/results`. This exact flow was verified by a Windows consumer using
+`.causign/results`. This flow was verified for 0.1.0 by a Windows consumer using
 Node 24.21.0 and pnpm 12.8.1. Inspect reports compatibility as unverified until
 run negotiates with the adapter.
 
@@ -58,7 +58,8 @@ allowBuilds:
 ```
 
 Run `pnpm install` and resume at `causign init`. This was verified on Windows
-with pnpm 12.8.1, a fresh package store and the published 0.1.0 packages.
+with pnpm 12.8.1, a fresh package store and the published 0.1.0 packages; it was not repeated
+for 0.2.0.
 The CLI uses tsx, which uses esbuild; the platform binary arrives as an optional
 dependency, so postinstall is unnecessary in this verified setup. Do not omit
 optional dependencies. Temporary dlx/pnpx environments have their own build
@@ -144,28 +145,31 @@ Config and scenario imports execute local code; inspect is not a sandbox.
 ## Local package installation
 
 For unpublished local changes, build, then run
-`pnpm pack --pack-destination /absolute/path/to/archives` from each of the five
-package directories: protocol, core, sdk, cli and adapter-vercel.
+`pnpm pack --pack-destination /absolute/path/to/archives` from each of the
+eight package directories.
 Copy the archives to your consumer root and merge these settings into its
 `pnpm-workspace.yaml`:
 
 ```yaml
 overrides:
-  "@causign/protocol": file:./causign-protocol-0.1.0.tgz
-  "@causign/core": file:./causign-core-0.1.0.tgz
-  "@causign/sdk": file:./causign-sdk-0.1.0.tgz
-  "@causign/cli": file:./causign-cli-0.1.0.tgz
-  "@causign/adapter-vercel": file:./causign-adapter-vercel-0.1.0.tgz
+  "@causign/protocol": file:./causign-protocol-0.2.0.tgz
+  "@causign/core": file:./causign-core-0.2.0.tgz
+  "@causign/sdk": file:./causign-sdk-0.2.0.tgz
+  "@causign/cli": file:./causign-cli-0.2.0.tgz
+  "@causign/runtime": file:./causign-runtime-0.2.0.tgz
+  "@causign/adapter-vercel": file:./causign-adapter-vercel-0.2.0.tgz
+  "@causign/adapter-claude-code": file:./causign-adapter-claude-code-0.2.0.tgz
+  "@causign/adapter-codex": file:./causign-adapter-codex-0.2.0.tgz
 ```
 
 ```sh
-pnpm add -D ./causign-protocol-0.1.0.tgz ./causign-core-0.1.0.tgz ./causign-sdk-0.1.0.tgz ./causign-cli-0.1.0.tgz ./causign-adapter-vercel-0.1.0.tgz ai@7.0.127
+pnpm add -D ./causign-sdk-0.2.0.tgz ./causign-cli-0.2.0.tgz ./causign-adapter-vercel-0.2.0.tgz ai@7.0.127
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run
 ```
 
-This full-distribution recipe includes Vercel and its exact peer. Custom agents
+This full-distribution recipe includes Vercel and a version of `ai` inside its peer range. Custom agents
 do not require Vercel. The [packed smoke script](../scripts/packed-smoke.mjs)
 is the executable reference, including pnpm build policy and release-age
 exceptions for the exact dependencies. Installation does not publish packages.

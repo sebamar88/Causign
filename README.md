@@ -9,9 +9,8 @@
 <p align="center"><sub>Causign checks the tool calls your instrumented adapter reports. It does not see calls made outside the adapter and is not a sandbox.</sub></p>
 <p align="center"><a href="docs/getting-started.md">Get started</a> · <a href="docs/scenarios.md">Write scenarios</a> · <a href="docs/adapters.md">Connect an agent</a> · <a href="docs/ci.md">Run in CI</a> · <a href="docs/README.md">Documentation</a></p>
 
-> **This page describes the unreleased 0.2.0 developer preview.** npm still has
-> 0.1.x, which lacks the argument matchers, `createVercelHandler`, the failure
-> classification and several security fixes. See the
+> **0.2.0 is a developer preview.** Upgrading from 0.1.x includes breaking
+> changes and security fixes: read the
 > [release notes](docs/release-0.2.0.md) and
 > [readiness report](docs/audit/RELEASE_READINESS.md).
 
@@ -45,11 +44,10 @@ deterministic.
 
 ## How it fits your existing tests
 
-**Development preview:** [agent discovery and open plugins](docs/agent-discovery.md)
+**Preview:** [agent discovery and open plugins](docs/agent-discovery.md)
 add explicit source scanning and independent execution adapters for custom
 frameworks. Claude has a restricted output profile; Codex discovery is available
-with execution blocked pending verified tool denial. This feature is not in the
-published CLI 0.1.0.
+with execution blocked pending verified tool denial.
 
 These approaches solve different parts of the problem; Causign can sit alongside
 your unit tests and output evaluations.
@@ -70,12 +68,11 @@ monitoring or security isolation, use dedicated systems alongside Causign.
 
 ### Understand failures visually
 
-The development build adds a [local report viewer](docs/local-reports.md). Open
+Causign includes a [local report viewer](docs/local-reports.md). Open
 completed runs with `causign report`, or run tests with `causign run --open`.
 Compare expected and observed JSON, read the recorded failure reason, and jump
 to the trace event behind an assertion. History, status filters, and lifecycle
 evidence help you investigate a failure without reading raw artifact files.
-This feature is not yet included in npm `0.1.0`.
 
 ![Causign local failure report](docs/images/local-report.png)
 
@@ -84,7 +81,7 @@ This feature is not yet included in npm `0.1.0`.
 | Scenarios, fixtures and static mocks | Output checks and semantic evaluators               | Tool intent, execution, rejection and approval evidence |
 | Deterministic local examples         | Regression scenarios, latency and explicit USD cost | A selected call never runs without a runner decision    |
 
-**MVP scope:** a CLI, declarative SDK, language-neutral protocol and Vercel AI SDK adapter. Model-diff dashboards, model interception and security sandboxing are outside this release. The five packages are published on npm at version `0.1.0`.
+**MVP scope:** a CLI, declarative SDK, language-neutral protocol and Vercel AI SDK adapter. Model-diff dashboards, model interception and security sandboxing are outside this release. The eight packages share one version.
 
 ## One runner. Multiple adapters.
 
@@ -111,15 +108,15 @@ Adapters declare capabilities. Unsupported requirements produce `INCOMPATIBLE` b
 From a new directory, use Node **22+** and one of these executors:
 
 ```sh
-npx --yes @causign/cli@0.1.0 init
-npx --yes @causign/cli@0.1.0 inspect
-npx --yes @causign/cli@0.1.0 run
+npx --yes @causign/cli@0.2.0 init
+npx --yes @causign/cli@0.2.0 inspect
+npx --yes @causign/cli@0.2.0 run
 ```
 
 | Executor | Equivalent command (replace `init` with `inspect` or `run`) |
 | -------- | ----------------------------------------------------------- |
-| pnpm dlx | `pnpm dlx @causign/cli@0.1.0 init`                          |
-| pnpx     | `pnpx @causign/cli@0.1.0 init`                              |
+| pnpm dlx | `pnpm dlx @causign/cli@0.2.0 init`                          |
+| pnpx     | `pnpx @causign/cli@0.2.0 init`                              |
 
 These executors download/cache the CLI without adding it to project dependencies.
 The starter requires no local SDK. Scenarios that import `@causign/sdk` need that
@@ -132,7 +129,7 @@ Use Node **22+**. In a new project:
 
 ```sh
 pnpm init
-pnpm add -D @causign/cli@0.1.0 @causign/sdk@0.1.0
+pnpm add -D @causign/cli@0.2.0 @causign/sdk@0.2.0
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run

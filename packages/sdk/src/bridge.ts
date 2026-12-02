@@ -613,7 +613,7 @@ export async function serveAgent(
               {
                 adapter: {
                   name: options.name ?? "causign-sdk",
-                  version: options.version ?? "0.1.1",
+                  version: options.version ?? "0.2.0",
                 },
                 supportedVersions: ["causign/1"],
                 capabilities: advertised,
