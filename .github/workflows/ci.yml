@@ -1,10 +1,13 @@
 name: Causign release acceptance
 # Pushes to other branches are covered by their pull request. Running both asked
-# for two scarce macOS runners per commit.
+# for two scarce macOS runners per commit. The publish workflow calls this one.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+permissions:
+  contents: read
 jobs:
   ai-sdk:
     name: AI SDK ${{ matrix.ai }}
@@ -15,11 +18,11 @@ jobs:
         ai: ["7.0.100", "~7.0.100"]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.21.0
       - run: node scripts/set-ai-version.mjs "${{ matrix.ai }}"
@@ -28,7 +31,7 @@ jobs:
       - run: pnpm build
       - run: pnpm exec vitest run packages/adapter-vercel tests/acceptance
   acceptance:
-    name: acceptance (${{ matrix.os }}, ${{ matrix.arch }})
+    name: acceptance (${{ matrix.os }}, ${{ matrix.arch }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
       matrix:
@@ -36,28 +39,39 @@ jobs:
           # Pinned: newer images have no Python 3.12.10.
           - os: ubuntu-24.04
             arch: x64
+            node: 24.21.0
           - os: windows-latest
             arch: x64
+            node: 24.21.0
           - os: macos-15
             arch: arm64
+            node: 24.21.0
           - os: ubuntu-24.04-arm
             arch: arm64
+            node: 24.21.0
+          # The oldest line that package.json declares.
+          - os: ubuntu-24.04
+            arch: x64
+            node: "22"
+          - os: windows-latest
+            arch: x64
+            node: "22"
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24.21.0
+          node-version: ${{ matrix.node }}
           architecture: ${{ matrix.arch }}
           cache: pnpm
       - name: Verify runtime architecture
-        run: node -e "if (process.arch !== process.env.EXPECTED_ARCH) throw new Error('Unexpected runtime architecture ' + process.arch); console.log(process.platform + ' ' + process.arch)"
+        run: node -e "if (process.arch !== process.env.EXPECTED_ARCH) throw new Error('Unexpected runtime architecture ' + process.arch); console.log(process.platform + ' ' + process.arch + ' ' + process.version)"
         env:
           EXPECTED_ARCH: ${{ matrix.arch }}
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         id: python
         with:
           python-version: 3.12.10
@@ -74,10 +88,10 @@ jobs:
       - run: pnpm test:packed
         env:
           CAUSIGN_PYTHON: ${{ steps.python.outputs.python-path }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: acceptance-${{ matrix.os }}-${{ matrix.arch }}
+          name: acceptance-${{ matrix.os }}-${{ matrix.arch }}-node${{ matrix.node }}
           path: |
             coverage/
             .causign/

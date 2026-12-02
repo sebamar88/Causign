@@ -1,5 +1,9 @@
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { it, expect } from "vitest";
 import {
+  archiveFor,
   planPublication,
   requireTrustedPublishing,
 } from "./publish-packages.mjs";
@@ -50,4 +54,17 @@ it("publishes only where GitHub can issue an identity token", () => {
   expect(() =>
     requireTrustedPublishing({ ACTIONS_ID_TOKEN_REQUEST_URL: "https://x" }),
   ).not.toThrow();
+});
+it("publishes exactly the archive that was packed for a package", async () => {
+  const root = await mkdtemp(join(tmpdir(), "causign-archives-"));
+  const core = pkg("core");
+  await expect(archiveFor(root, core)).rejects.toThrow("@causign/core");
+  const directory = join(root, "@causign-core");
+  await mkdir(directory);
+  await writeFile(join(directory, "causign-core-0.1.2.tgz"), "");
+  expect(await archiveFor(root, core)).toBe(
+    join(directory, "causign-core-0.1.2.tgz"),
+  );
+  await writeFile(join(directory, "causign-core-0.1.1.tgz"), "");
+  await expect(archiveFor(root, core)).rejects.toThrow("one archive");
 });

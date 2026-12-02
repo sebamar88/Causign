@@ -47,12 +47,15 @@ live scenarios require explicit provider environment configuration.
 
 The [actual workflow](../.github/workflows/ci.yml) covers:
 
-| Runner             | Architecture |
-| ------------------ | ------------ |
-| `ubuntu-24.04`     | x64          |
-| `windows-latest`   | x64          |
-| `macos-15`         | ARM64        |
-| `ubuntu-24.04-arm` | ARM64        |
+| Runner             | Architecture | Node        |
+| ------------------ | ------------ | ----------- |
+| `ubuntu-24.04`     | x64          | 24.21.0, 22 |
+| `windows-latest`   | x64          | 24.21.0, 22 |
+| `macos-15`         | ARM64        | 24.21.0     |
+| `ubuntu-24.04-arm` | ARM64        | 24.21.0     |
+
+The [publish workflow](npm-publishing.md) calls this one and publishes only if
+every job succeeds.
 
 A separate job runs the Vercel adapter and acceptance tests against the floor
 and the newest release of the supported `ai` range.

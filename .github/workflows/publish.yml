@@ -10,37 +10,61 @@ on:
 
 permissions:
   contents: read
-  # npm verifies this identity instead of a stored token.
-  id-token: write
 concurrency:
   group: npm-publication
   cancel-in-progress: false
 
 jobs:
-  publish:
+  # The whole acceptance matrix, on the commit about to be published. A failed or
+  # cancelled job stops everything below.
+  acceptance:
     if: github.ref == 'refs/heads/main' && inputs.confirm == 'publish'
-    environment: prd
-    # Pinned: newer images have no Python 3.12.10.
+    uses: ./.github/workflows/ci.yml
+
+  # Builds and packs without publishing rights.
+  pack:
+    needs: acceptance
+    # Pinned to match the acceptance image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: node scripts/publish-packages.mjs --pack "$RUNNER_TEMP/archives"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: npm-archives
+          path: ${{ runner.temp }}/archives
+          if-no-files-found: error
+
+  # Holds the identity npm trusts, so it installs and builds nothing.
+  publish:
+    needs: pack
+    environment: prd
+    permissions:
+      contents: read
+      # npm verifies this identity instead of a stored token.
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.21.0
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
-      - uses: actions/setup-python@v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          python-version: 3.12.10
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm check:generated
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm test:packed
+          name: npm-archives
+          path: ${{ runner.temp }}/archives
       - name: Publish missing package versions
-        run: node scripts/publish-packages.mjs
+        run: node scripts/publish-packages.mjs --publish "$RUNNER_TEMP/archives"
