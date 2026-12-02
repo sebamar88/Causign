@@ -93,6 +93,27 @@ export function redactText(
   return text;
 }
 
+/** For lines that may hold JSON spelled differently from ours, such as "\/" or
+ * "\u0041". If decoding those reveals a secret, the decoded text is kept. */
+export function redactRaw(
+  text: string,
+  secrets: readonly string[],
+  truncated = false,
+): string {
+  const literal = redactText(text, secrets, truncated);
+  const decoded = literal.replace(
+    /\\(?:\\|\/|u([0-9a-fA-F]{4}))/g,
+    (match, hex?: string) =>
+      hex
+        ? String.fromCharCode(parseInt(hex, 16))
+        : match === "\\/"
+          ? "/"
+          : match,
+  );
+  const found = redactText(decoded, secrets, truncated);
+  return found === decoded ? literal : found;
+}
+
 export function redactDeep<T>(value: T, secrets: readonly string[]): T {
   if (!secrets.length) return value;
   if (typeof value === "string") return redactText(value, secrets) as T;

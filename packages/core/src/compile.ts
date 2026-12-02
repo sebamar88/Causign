@@ -75,6 +75,10 @@ export function checkBounds(assertion: AssertionDefinition): void {
     throw new Error(
       `${assertion.id}: times needs min <= max and cannot be combined with "only requested with"`,
     );
+  if (times && !times.min && times.max === undefined)
+    throw new Error(
+      `${assertion.id}: times needs a minimum above zero or a maximum, otherwise it cannot fail`,
+    );
 }
 export function prepareScenario(
   def: ScenarioDefinition,
@@ -149,8 +153,8 @@ export function prepareScenario(
 }
 /** Names whose absence an assertion would accept, checked against the tools the
  * adapter declared. Adapters that declare none cannot be checked. */
-function unknownTools(
-  definition: ScenarioDefinition,
+export function unknownTools(
+  assertions: readonly AssertionDefinition[],
   ready: AdapterReady,
 ): string[] {
   const { capabilities } = ready.payload;
@@ -158,7 +162,7 @@ function unknownTools(
   const known = new Set(
     capabilities.flatMap((c) => (c.startsWith("tool:") ? [c.slice(5)] : [])),
   );
-  const names = definition.assertions.flatMap((a) => {
+  const names = assertions.flatMap((a) => {
     if (a.type === "tool.sequence")
       return a.negated ? a.parameters.steps.map((s) => s.name) : [];
     if (!("name" in a.parameters)) return [];
@@ -172,18 +176,16 @@ function unknownTools(
   });
   return [...new Set(names.filter((name) => !known.has(name)))];
 }
+export const unprovable = (names: string[]) =>
+  `The agent declares no tool named ${names.join(", ")}; an assertion about its absence would always pass`;
 export function negotiateScenario(
   prepared: PreparedScenario,
   ready: AdapterReady,
 ): NegotiatedScenario {
   const negotiation = negotiate(ready, prepared.requirements);
   if (negotiation.status !== "READY") return negotiation;
-  const unknown = unknownTools(prepared.definition, ready);
-  if (unknown.length)
-    return {
-      status: "ERROR",
-      reason: `The agent declares no tool named ${unknown.join(", ")}; an assertion about its absence would always pass`,
-    };
+  const unknown = unknownTools(prepared.definition.assertions, ready);
+  if (unknown.length) return { status: "ERROR", reason: unprovable(unknown) };
   try {
     const plan = validatePlan({
       id: `plan_${randomUUID()}`,

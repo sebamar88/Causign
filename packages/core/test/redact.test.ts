@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { redactDeep, redactText, secretValues } from "../src/redact.js";
+import {
+  redactDeep,
+  redactText,
+  secretValues,
+  redactRaw,
+} from "../src/redact.js";
 import { openProcess } from "../src/transport/process.js";
 import { runScenario } from "../src/execute.js";
 import { resolve } from "node:path";
@@ -94,5 +99,25 @@ describe("redaction boundaries in the runner", () => {
     expect(result.status).toBe("FAIL");
     expect(result.assertions[0].reason).toContain("[redacted]");
     expect(JSON.stringify(result)).not.toContain(secret);
+  });
+});
+
+describe("secrets in another JSON spelling", () => {
+  const secret = "SENTINEL/9f3k-value";
+  it("finds unicode escapes and keeps unrelated text as written", () => {
+    expect(redactRaw('{"k":"\\u0053ENTINEL\\/9f3k-value"}', [secret])).toBe(
+      '{"k":"[redacted]"}',
+    );
+    const untouched = "a \\/ b \\u0041";
+    expect(redactRaw(untouched, [secret])).toBe(untouched);
+  });
+  it("does not decode an escaped backslash", () => {
+    const text = "C:\\\\/temp";
+    expect(redactRaw(text, [secret])).toBe(text);
+  });
+  it("still removes a literal secret that contains a backslash", () => {
+    expect(redactRaw("x a\\/bcdefgh y", ["a\\/bcdefgh"])).toBe(
+      "x [redacted] y",
+    );
   });
 });

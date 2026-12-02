@@ -96,6 +96,9 @@ not have, such as a typo in `not.toHaveBeenExecuted`, makes the scenario
 `expect.tool("drop_database").not.toHaveBeenRequested({ undeclared: true })`.
 **Adapters that declare no tools cannot be checked**; a typo passes there.
 
+`times` needs a minimum above zero or a maximum; `{ min: 0 }` alone could never
+fail and is rejected.
+
 ### Not in this version
 
 Approval matchers are not tied to a particular tool or argument: "approval was

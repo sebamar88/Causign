@@ -113,9 +113,10 @@ export async function serveAgent(
     );
   // On the process's own stdio, stdout carries the protocol. Keep a private
   // writer and send everything else that writes there, console.log included, to
-  // stderr. Writes to file descriptor 1 and by child processes are not covered.
+  // stderr. The redirect stays after serveAgent returns: the runner reads until
+  // the process ends. Writes to file descriptor 1 and by child processes are not
+  // covered.
   const send = output.write.bind(output);
-  const restore = output === process.stdout ? process.stdout.write : undefined;
   const maxOutput = options.maxBufferedOutputBytes ?? 1048576;
   if (!Number.isSafeInteger(maxOutput) || maxOutput < 1)
     throw new Error("maxBufferedOutputBytes must be a positive integer");
@@ -588,8 +589,7 @@ export async function serveAgent(
     disconnect();
   };
   const drain = () => input.resume();
-  // Only now: nothing below can fail without reaching the restore.
-  if (restore)
+  if (output === process.stdout)
     process.stdout.write = process.stderr.write.bind(
       process.stderr,
     ) as typeof process.stdout.write;
@@ -662,7 +662,6 @@ export async function serveAgent(
     output.off("drain", drain);
     output.off("error", outputError);
     output.off("close", disconnect);
-    if (restore) process.stdout.write = restore;
     input.off("error", outputError);
   }
 }

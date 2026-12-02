@@ -66,7 +66,7 @@ describe("trusted publishing", () => {
     expect(workflow).toContain("id-token: write");
     expect(workflow).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN/);
     // Older releases of setup-node export a placeholder token.
-    expect(workflow).toContain("actions/setup-node@v7");
+    expect(workflow).toMatch(/actions\/setup-node@[0-9a-f]{40} # v7/);
   });
 
   it("names this repository in every package, as npm requires", async () => {
@@ -80,5 +80,54 @@ describe("trusted publishing", () => {
         directory: `packages/${dir}`,
       });
     }
+  });
+});
+
+/** The text of each job, keyed by its id. */
+function jobs(workflow) {
+  const body = workflow.replaceAll("\r\n", "\n").split("\njobs:\n")[1];
+  const parts = body.split(/^ {2}([a-z][a-z-]*):\n/m).slice(1);
+  const found = {};
+  for (let i = 0; i < parts.length; i += 2) found[parts[i]] = parts[i + 1];
+  return found;
+}
+const read = (name) => readFile(`.github/workflows/${name}.yml`, "utf8");
+
+describe("release gate", () => {
+  it("publishes only after the whole acceptance workflow passed", async () => {
+    const { acceptance, pack, publish } = jobs(await read("publish"));
+    expect(acceptance).toContain("uses: ./.github/workflows/ci.yml");
+    expect(pack).toContain("needs: acceptance");
+    expect(publish).toContain("needs: pack");
+    // A condition such as always() would let a failed dependency through.
+    expect(pack + publish).not.toMatch(/always\(\)|failure\(\)|cancelled\(\)/);
+    expect(await read("ci")).toContain("workflow_call:");
+  });
+
+  it("gives publishing rights only to a job that installs nothing", async () => {
+    const workflow = await read("publish");
+    const { publish, ...others } = jobs(workflow);
+    expect(publish).toContain("id-token: write");
+    expect(publish).toContain("environment: prd");
+    expect(publish).not.toMatch(/pnpm|npm (ci|install)/);
+    expect(workflow.split(/\r?\njobs:\r?\n/)[0]).not.toContain("id-token");
+    expect(Object.values(others).join()).not.toContain("id-token");
+  });
+
+  it("pins every external action to a commit", async () => {
+    for (const name of ["ci", "publish"]) {
+      const uses = [...(await read(name)).matchAll(/uses: (\S+)/g)];
+      for (const [, action] of uses)
+        if (!action.startsWith("./"))
+          expect(action, name).toMatch(/@[0-9a-f]{40}$/);
+    }
+  });
+
+  it("accepts the declared Node floor on Linux and Windows", async () => {
+    const { acceptance } = jobs(await read("ci"));
+    for (const os of ["ubuntu-24.04", "windows-latest"])
+      expect(acceptance).toMatch(
+        new RegExp(`- os: ${os}\\r?\\n +arch: x64\\r?\\n +node: "?22`),
+      );
   });
 });

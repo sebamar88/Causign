@@ -1,6 +1,5 @@
-import { readFile, readdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
@@ -54,12 +53,28 @@ async function registryHas(pkg) {
   return true;
 }
 
+const archiveDirectory = (root, pkg) =>
+  join(root, pkg.name.replaceAll("/", "-"));
+
+/** The one archive packed for exactly this package version. */
+export async function archiveFor(root, pkg) {
+  const directory = archiveDirectory(root, pkg);
+  const archives = (await readdir(directory).catch(() => [])).filter((name) =>
+    name.endsWith(".tgz"),
+  );
+  if (archives.length !== 1 || !archives[0].endsWith(`-${pkg.version}.tgz`))
+    throw new Error(`Expected one archive for ${pkg.name}@${pkg.version}`);
+  return join(directory, archives[0]);
+}
+
 function command(executable, args, cwd) {
-  const result = spawnSync(executable, args, {
-    cwd,
-    stdio: "inherit",
-    shell: false,
-  });
+  // On Windows pnpm is a script that only a shell can start.
+  const shell = process.platform === "win32";
+  const result = spawnSync(
+    executable,
+    shell ? args.map((arg) => `"${arg}"`) : args,
+    { cwd, stdio: "inherit", shell },
+  );
   if (result.error) throw result.error;
   if (result.status !== 0)
     throw new Error(`${executable} exited with ${result.status}`);
@@ -75,49 +90,42 @@ async function main() {
     );
     if (!pkg.private) packages.push({ ...pkg, directory });
   }
+  const [mode, target] = process.argv.slice(2);
+  if (mode === "--pack" && target) {
+    for (const pkg of packages) {
+      const destination = archiveDirectory(resolve(target), pkg);
+      await mkdir(destination, { recursive: true });
+      command(
+        "pnpm",
+        ["pack", "--pack-destination", destination],
+        pkg.directory,
+      );
+      await archiveFor(resolve(target), pkg);
+    }
+    return;
+  }
+  if (mode !== "--dry-run" && !(mode === "--publish" && target))
+    throw new Error(
+      "Usage: publish-packages.mjs --dry-run | --pack <directory> | --publish <directory>",
+    );
   const pending = await planPublication(packages, registryHas);
   console.log(
     pending.length
       ? `Pending: ${pending.map((p) => `${p.name}@${p.version}`).join(", ")}`
       : "All package versions already published.",
   );
-  if (process.argv.includes("--dry-run") || !pending.length) return;
-  if (process.platform === "win32")
-    throw new Error(
-      "Publishing script requires the Linux release runner; use --dry-run locally.",
-    );
+  if (mode === "--dry-run" || !pending.length) return;
   requireTrustedPublishing(process.env);
-  const archiveRoot = await mkdtemp(join(tmpdir(), "causign-publish-"));
-  try {
-    for (const pkg of pending) {
-      const destination = join(archiveRoot, pkg.name.replaceAll("/", "-"));
-      await (await import("node:fs/promises")).mkdir(destination);
-      command(
-        "pnpm",
-        ["pack", "--pack-destination", destination],
-        pkg.directory,
-      );
-      const archives = (await readdir(destination)).filter((name) =>
-        name.endsWith(".tgz"),
-      );
-      if (archives.length !== 1)
-        throw new Error(`Expected one archive for ${pkg.name}`);
-      command(
-        "npm",
-        [
-          "publish",
-          join(destination, archives[0]),
-          "--access",
-          "public",
-          "--tag",
-          "latest",
-        ],
-        root,
-      );
-    }
-  } finally {
-    await rm(archiveRoot, { recursive: true, force: true });
-  }
+  // Every archive must exist before the first one becomes public.
+  const archives = [];
+  for (const pkg of pending)
+    archives.push(await archiveFor(resolve(target), pkg));
+  for (const archive of archives)
+    command(
+      "npm",
+      ["publish", archive, "--access", "public", "--tag", "latest"],
+      root,
+    );
 }
 if (
   process.argv[1] &&

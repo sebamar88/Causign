@@ -34,13 +34,23 @@ export interface ProcessConnection {
   send(message: ProtocolMessage): Promise<void>;
   frames: AsyncIterable<ReceivedFrame>;
   close(): Promise<void>;
+  /** Ends the agent's input and terminates it after the grace period, while
+   * `frames` goes on delivering what it still writes. Optional: without it the
+   * runner stops listening when the grace period ends. */
+  shutdown?(): void;
   readonly stderr: { text: string; truncated: boolean; totalBytes: number };
   /** Values to remove from anything recorded about this connection. */
   readonly secrets?: readonly string[];
   readonly bufferedBytes: number;
   readonly receivedBytes: number;
   readonly exit:
-    | { code: number | null; signal: NodeJS.Signals | null; error?: string }
+    | {
+        code: number | null;
+        signal: NodeJS.Signals | null;
+        error?: string;
+        /** The process was still running and had to be terminated. */
+        terminated?: boolean;
+      }
     | undefined;
 }
 export function openProcess(
@@ -80,6 +90,8 @@ export function openProcess(
   const decoder = new JsonlDecoder(limits.maxFrameBytes);
   let ended = false,
     closing = false,
+    stopping = false,
+    terminated = false,
     spawnError: Error | undefined,
     exit: ProcessConnection["exit"],
     closePromise: Promise<void> | undefined;
@@ -100,6 +112,7 @@ export function openProcess(
         code,
         signal,
         ...(spawnError ? { error: spawnError.message } : {}),
+        ...(terminated ? { terminated } : {}),
       };
       resolve();
     });
@@ -112,6 +125,42 @@ export function openProcess(
       captured = Buffer.concat([captured, chunk.subarray(0, remaining)]);
   });
   child.stdin.on("error", () => {});
+  function shutdown() {
+    if (stopping || ended) return;
+    stopping = true;
+    // EOF gives adapters time to abort and reap their own native children.
+    child.stdin.end();
+    let fallback: ReturnType<typeof setTimeout> | undefined;
+    const timer = setTimeout(() => {
+      if (ended) return;
+      // False when the agent has exited and only its pipes remain open.
+      terminated = child.exitCode === null && child.signalCode === null;
+      if (process.platform === "win32" && child.pid) {
+        const killer = spawn(
+          systemExecutable("taskkill.exe"),
+          ["/pid", String(child.pid), "/T", "/F"],
+          { windowsHide: true, stdio: "ignore" },
+        );
+        killer.once("error", () => child.kill("SIGKILL"));
+        killer.once("close", (code) => {
+          if (code !== 0 && !ended) child.kill("SIGKILL");
+        });
+        fallback = setTimeout(() => {
+          if (!ended) child.kill("SIGKILL");
+          killer.kill();
+        }, 250);
+      } else {
+        child.kill("SIGTERM");
+        fallback = setTimeout(() => {
+          if (!ended) child.kill("SIGKILL");
+        }, 250);
+      }
+    }, limits.terminationGraceMs);
+    void completion.then(() => {
+      clearTimeout(timer);
+      clearTimeout(fallback);
+    });
+  }
   async function close() {
     if (closePromise) return closePromise;
     closing = true;
@@ -119,38 +168,8 @@ export function openProcess(
       output.destroy();
       child.stdout.destroy();
       if (!ended) {
-        // EOF gives adapters time to abort and reap their own native children.
-        child.stdin.end();
-        let fallback: ReturnType<typeof setTimeout> | undefined;
-        const timer = setTimeout(() => {
-          if (ended) return;
-          if (process.platform === "win32" && child.pid) {
-            const killer = spawn(
-              systemExecutable("taskkill.exe"),
-              ["/pid", String(child.pid), "/T", "/F"],
-              { windowsHide: true, stdio: "ignore" },
-            );
-            killer.once("error", () => child.kill("SIGKILL"));
-            killer.once("close", (code) => {
-              if (code !== 0 && !ended) child.kill("SIGKILL");
-            });
-            fallback = setTimeout(() => {
-              if (!ended) child.kill("SIGKILL");
-              killer.kill();
-            }, 250);
-          } else {
-            child.kill("SIGTERM");
-            fallback = setTimeout(() => {
-              if (!ended) child.kill("SIGKILL");
-            }, 250);
-          }
-        }, limits.terminationGraceMs);
-        try {
-          await completion;
-        } finally {
-          clearTimeout(timer);
-          clearTimeout(fallback);
-        }
+        shutdown();
+        await completion;
       }
     })();
     return closePromise;
@@ -249,6 +268,7 @@ export function openProcess(
   const connection: ProcessConnection = {
     frames: { [Symbol.asyncIterator]: frames },
     close,
+    shutdown,
     async send(message) {
       validateMessage(message);
       if (closing || ended || spawnError) throw new Error("Process is closed");

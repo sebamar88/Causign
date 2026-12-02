@@ -162,7 +162,7 @@ repository cross-language tests use it.
 ```ts
 import { agentTest, expect } from "@causign/sdk";
 
-export default agentTest("refund requires approval", {
+export default agentTest("a rejected refund never runs", {
   agent: "support",
   input: { customerId: "fake" },
   mocks: { "customer.lookup": { result: { name: "Ada" } } },
@@ -175,7 +175,7 @@ export default agentTest("refund requires approval", {
 });
 ```
 
-Save as `refund.causign.ts` and configure an instrumented `support` agent. This follows the [support fixture](examples/support/scenario.mjs). Mocking and business approval are separate decisions.
+Save as `refund.causign.ts` and configure an instrumented `support` agent. This follows the [support fixture](examples/support/scenario.mjs). Mocking and business approval are separate decisions. Approval assertions are not tied to a particular action: the `not.toHaveBeenExecuted` line is what protects the refund.
 
 ### Arguments, counts and order
 

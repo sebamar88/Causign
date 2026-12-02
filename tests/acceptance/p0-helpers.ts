@@ -15,7 +15,8 @@ export async function run(
     | "ec07-vercel-agent"
     | "ec04-agent"
     | "dx-agent"
-    | "dx45-agent",
+    | "dx45-agent"
+    | "v030-agent",
   mode: string,
   scenario: Record<string, unknown> = {},
   env?: Record<string, string>,
