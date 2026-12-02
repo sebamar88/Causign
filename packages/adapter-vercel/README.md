@@ -1,8 +1,14 @@
 # Vercel AI SDK adapter
 
+Part of [Causign](https://github.com/sebamar88/Causign): behavioral contract testing for AI agents. Developer preview; keep all `@causign/*` packages at the same version.
+
+```sh
+pnpm add -D @causign/cli @causign/sdk @causign/adapter-vercel
+```
+
 Peers: `ai` `>=7.0.100 <7.1.0`, and `@causign/sdk` at the same version as this package. 7.0.100, 7.0.127, 7.0.150 and 7.0.187 pass the adapter and acceptance tests with mock models; 7.0.0 and 7.0.50 lose evidence for calls cut off by `length` or `content-filter`. Other releases are not claimed compatible.
 
-To keep your own `generateText` or `streamText` call, settings and output shape, use `createVercelHandler`; see [connecting an agent](../../docs/adapters.md#keep-your-own-agent-code). The rest of this page describes the `createVercelAdapter` quickstart. No provider package, live credentials, model catalog, or pricing configuration is required for the example.
+To keep your own `generateText` or `streamText` call, settings and output shape, use `createVercelHandler`; see [connecting an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md#keep-your-own-agent-code). The rest of this page describes the `createVercelAdapter` quickstart. No provider package, live credentials, model catalog, or pricing configuration is required for the example.
 
 ```ts
 import { serveAgent } from "@causign/sdk";
