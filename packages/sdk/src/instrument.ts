@@ -21,6 +21,13 @@ export interface AgentContext {
       reason: string;
     },
   ): never;
+  /** Records a tool request that will never execute, for example because its
+   * arguments are invalid or the tool is unknown. Does not throw and does not
+   * ask the runner for a decision. For adapters. */
+  declineTool(name: string, input: unknown, reason: string): void;
+  /** Ends the run as ERROR because something happened that cannot be observed,
+   * so that no assertion is decided from incomplete evidence. */
+  unobservable(reason: string): never;
   requestApproval(input: JsonValue): Promise<"grant" | "reject">;
   message(payload: MessageCreated["payload"]): void;
   modelStarted(payload: ModelStarted["payload"]): string;

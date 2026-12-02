@@ -1,4 +1,5 @@
 import { isAbsolute } from "node:path";
+import { systemExecutable } from "@causign/protocol";
 import type { ExecutionTarget } from "./types.js";
 import type { NativeLaunch } from "./process.js";
 export function targetLaunch(
@@ -29,7 +30,7 @@ export function targetLaunch(
   if (process.platform !== "win32")
     throw new Error("WSL target requires Windows host");
   return {
-    command: "wsl.exe",
+    command: systemExecutable("wsl.exe"),
     args: [
       "--distribution",
       target.distro,

@@ -26,13 +26,13 @@ for line in sys.stdin:
         if kind == 'hello':
             emit('adapter.ready', dict(adapter=dict(name='python-stdlib-fixture', version='0.1.0'),
                  supportedVersions=['causign/1'], capabilities=['observe.output', 'observe.toolRequests',
-                 'observe.toolExecution', 'observe.toolResults', 'observe.toolRejections', 'intercept.tools', 'control.cancel']), correlationId=message['id'])
+                 'observe.toolExecution', 'observe.toolResults', 'observe.toolRejections', 'intercept.tools', 'intercept.all', 'control.cancel']), correlationId=message['id'])
         elif kind == 'configure':
             emit('adapter.configured', {}, correlationId=message['id'])
         elif kind == 'run.start':
             run_id = message['runId']
             emit('run.started', {}, runId=run_id, correlationId=message['id'])
-            selected = any(m['name'] == 'lookup' for m in message['payload']['interceptions'])
+            selected = message['payload'].get('interceptAll', False) or any(m['name'] == 'lookup' for m in message['payload']['interceptions'])
             pending = emit('tool.requested', dict(name='lookup', input=message['payload']['input'], intercepted=selected), runId=run_id, operationId='lookup:1')
             if not selected:
                 emit('tool.started', dict(name='lookup'), runId=run_id, operationId='lookup:1')

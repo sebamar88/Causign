@@ -10,6 +10,7 @@ import {
   type Usage,
 } from "@causign/protocol";
 import type { AgentContext } from "./instrument.js";
+import { isInfrastructureError } from "./failures.js";
 export interface BridgeOptions {
   input?: Readable;
   output?: Writable;
@@ -17,6 +18,11 @@ export interface BridgeOptions {
   name?: string;
   version?: string;
   maxBufferedOutputBytes?: number;
+  /** Every tool the agent can request. With it, the runner rejects assertions
+   * that forbid a name the agent does not have, such as a typo. */
+  tools?: readonly string[];
+  /** Set by adapter option helpers that report requests they never execute. */
+  recordsDeclinedRequests?: boolean;
   observations?: readonly (
     "observe.messages" | "observe.modelCalls" | "observe.usage"
   )[];
@@ -27,10 +33,49 @@ export interface BridgeOptions {
   controlApprovals?: boolean;
   observeApprovals?: boolean;
 }
+// Why a value should not be serialized, found without doing the full work.
+// Only own enumerable accessors are detected; as with JSON.stringify, toJSON and
+// getters that it reads from a prototype still run.
+const maxDepth = 100;
+const maxNodes = 100_000;
+const maxCharacters = 1_048_576;
+function obstacle(value: unknown): string | undefined {
+  const seen = new Set<object>();
+  const queue: [unknown, number][] = [[value, 0]];
+  let nodes = 0,
+    characters = 0;
+  while (queue.length) {
+    const [item, depth] = queue.pop()!;
+    // Serializing and validating are recursive; deep nesting overflows them.
+    if (depth > maxDepth) return "value is nested too deeply to record";
+    if (typeof item === "string") characters += item.length;
+    if (++nodes > maxNodes || characters > maxCharacters)
+      return "value is too large to record";
+    if (item === null || typeof item !== "object" || seen.has(item)) continue;
+    seen.add(item);
+    if (ArrayBuffer.isView(item)) {
+      if (item.byteLength > 65536)
+        return `binary value of ${item.byteLength} bytes is too large to record`;
+      continue;
+    }
+    if (Array.isArray(item) && item.length > maxNodes)
+      return "value is too large to record";
+    for (const descriptor of Object.values(
+      Object.getOwnPropertyDescriptors(item),
+    )) {
+      if (!descriptor.enumerable) continue;
+      if (!("value" in descriptor)) return "value contains accessors";
+      queue.push([descriptor.value, depth + 1]);
+    }
+  }
+  return undefined;
+}
 export type AgentHandler = (
   input: JsonValue,
   context: AgentContext,
 ) => Promise<JsonValue>;
+/** An adapter that knows its tools attaches their names to its handler. */
+export const declaredTools = Symbol.for("causign.tools");
 class Interrupted extends Error {}
 class TransportFailure extends Error {}
 const capabilities = [
@@ -40,6 +85,7 @@ const capabilities = [
   "observe.toolResults",
   "observe.toolRejections",
   "intercept.tools",
+  "intercept.all",
   "observe.approvals",
   "control.cancel",
 ];
@@ -59,6 +105,17 @@ export async function serveAgent(
     )
   )
     throw new Error("Unsupported bridge observation capability");
+  // @causign/adapter-vercel 0.1.1 loses rejected tool requests, so a forbidding
+  // assertion would pass falsely. Its options carry no marker.
+  if (options.name === "causign-vercel" && !options.recordsDeclinedRequests)
+    throw new Error(
+      "This version of @causign/adapter-vercel does not record rejected tool requests. Upgrade @causign/adapter-vercel together with @causign/sdk",
+    );
+  // On the process's own stdio, stdout carries the protocol. Keep a private
+  // writer and send everything else that writes there, console.log included, to
+  // stderr. Writes to file descriptor 1 and by child processes are not covered.
+  const send = output.write.bind(output);
+  const restore = output === process.stdout ? process.stdout.write : undefined;
   const maxOutput = options.maxBufferedOutputBytes ?? 1048576;
   if (!Number.isSafeInteger(maxOutput) || maxOutput < 1)
     throw new Error("maxBufferedOutputBytes must be a positive integer");
@@ -81,7 +138,11 @@ export async function serveAgent(
     >();
   if (options.observeApprovals === false && options.controlApprovals === true)
     throw new Error("Approval control requires approval observation");
+  const tools =
+    options.tools ??
+    (handler as { [declaredTools]?: readonly string[] })[declaredTools];
   const advertised = [
+    ...(tools ? ["declare.tools", ...tools.map((name) => `tool:${name}`)] : []),
     ...capabilities.filter(
       (cap) =>
         options.observeApprovals !== false || cap !== "observe.approvals",
@@ -91,6 +152,59 @@ export async function serveAgent(
       : ["control.approvals"]),
     ...(options.observations ?? []),
   ];
+  // Evidence for one value. A quarter of the output buffer leaves room for
+  // concurrent calls; whatever is already queued reduces the allowance.
+  const record = (value: unknown): JsonValue => {
+    const unrecorded = (why: string) => ({ "causign.unrecorded": why });
+    try {
+      const reason = obstacle(value);
+      if (reason) return unrecorded(reason);
+      const text = JSON.stringify(value);
+      if (text === undefined)
+        return value === undefined
+          ? null
+          : unrecorded(`${typeof value} is not JSON`);
+      const allowance = Math.min(
+        262144,
+        Math.floor(maxOutput / 4),
+        maxOutput - output.writableLength - 4096,
+      );
+      const bytes = Buffer.byteLength(text);
+      return bytes > allowance
+        ? unrecorded(`value of ${bytes} bytes exceeds the recording limit`)
+        : (JSON.parse(text) as JsonValue);
+    } catch (error) {
+      const text = error instanceof Error ? String(error.message) : "";
+      // Never cut text: part of a secret would escape redaction.
+      return unrecorded(
+        text && text.length <= 200
+          ? `not serializable: ${text}`
+          : "not serializable",
+      );
+    }
+  };
+  // Describes a thrown value without ever replacing it with another failure.
+  const error = (value: unknown) => {
+    try {
+      const described = value instanceof Error || typeof value === "string";
+      const text =
+        value instanceof Error
+          ? String(value.message || value.name)
+          : typeof value === "string"
+            ? value
+            : "";
+      return {
+        message:
+          text.length > 4096
+            ? `Tool error message of ${text.length} characters exceeds the recording limit`
+            : text || "Tool error",
+        ...(described ? {} : { details: record(value) }),
+      };
+    } catch {
+      // Even inspecting a thrown value can throw.
+      return { message: "Tool error" };
+    }
+  };
   let serial = 0;
   const diagnostic = (message: string) => {
     diagnostics.write(message + "\n");
@@ -117,7 +231,7 @@ export async function serveAgent(
         "Protocol output disconnected or buffer limit exceeded",
       );
     session.accept(m, "adapter");
-    if (!output.write(line)) input.pause();
+    if (!send(line)) input.pause();
     return m;
   };
   const stop = (runId: string) => {
@@ -189,13 +303,44 @@ export async function serveAgent(
       if (!run.active) throw new Interrupted("Run closed");
     };
     let operations = 0;
+    // Set when a request was refused before it could be recorded. If the agent
+    // catches that and completes, the evidence is incomplete.
+    let lostRequest = false;
+    const recordable = (check: () => void) => {
+      try {
+        check();
+      } catch (cause) {
+        lostRequest = true;
+        throw cause;
+      }
+    };
     let usage: Usage | undefined;
+    // What tools threw. A tool's failure is behavior, however it is labelled.
+    const thrownByTools = new WeakSet<object>();
     const event = (type: string, payload: unknown, operationId?: string) => {
       active();
       return emit(type, payload, {
         runId: message.runId,
         ...(operationId ? { operationId } : {}),
       });
+    };
+    // Evidence that something was asked for must not be lost. Agents and agent
+    // frameworks catch errors, so a failure to record it ends the run.
+    const announce = (
+      type: "tool.requested" | "approval.requested",
+      payload: () => unknown,
+      operationId: string,
+    ) => {
+      try {
+        event(type, payload(), operationId);
+      } catch (cause) {
+        if (cause instanceof Interrupted) throw cause;
+        const reason = "A tool or approval request could not be recorded";
+        terminal(message.runId, "run.errored", {
+          error: { message: reason, code: "unobservable" },
+        });
+        throw new Interrupted(reason);
+      }
     };
     const wait = (operationId: string) =>
       new Promise<ProtocolMessage>((resolve, reject) => {
@@ -209,39 +354,66 @@ export async function serveAgent(
         }, message.payload.limits.interceptionTimeoutMs ?? message.payload.limits.scenarioTimeoutMs);
         run.pending.set(operationId, { resolve, reject, timer });
       });
-    const error = (value: unknown) => ({
-      message:
-        value instanceof Error
-          ? value.message
-          : typeof value === "string"
-            ? value
-            : "Tool error",
-      ...(value instanceof Error ? {} : { details: validateJsonValue(value) }),
-    });
+    // A missing bridge option is a setup mistake, not something the agent did.
+    const needs = (capability: string) => {
+      active();
+      if (advertised.includes(capability)) return;
+      const reason = `${capability} is not enabled; pass the adapter's bridge options, such as vercelBridgeOptions, to serveAgent`;
+      terminal(message.runId, "run.errored", {
+        error: { message: reason, code: "unobservable" },
+      });
+      throw new Interrupted(reason);
+    };
     const context: AgentContext = {
       signal: run.abort.signal,
       diagnostic,
       rejectTool(name, input, rejection) {
         active();
-        validateJsonValue(input);
-        validateJsonValue(rejection);
-        if (message.payload.interceptions.some((m) => m.name === name))
-          throw new Error(
-            "Local rejectTool cannot reject a selected tool; an explicit runner tool.reject decision is required",
-          );
+        recordable(() => {
+          validateJsonValue(rejection);
+          if (message.payload.interceptions.some((m) => m.name === name))
+            throw new Error(
+              "Local rejectTool cannot reject a selected tool; an explicit runner tool.reject decision is required",
+            );
+        });
         const op = `operation:${++operations}`;
-        event("tool.requested", { name, input, intercepted: false }, op);
+        announce(
+          "tool.requested",
+          () => ({ name, input: record(input), intercepted: false }),
+          op,
+        );
         event("tool.rejected", { name, ...rejection }, op);
         throw new Error(rejection.reason);
       },
+      declineTool(name, input, reason) {
+        active();
+        const op = `operation:${++operations}`;
+        announce(
+          "tool.requested",
+          () => ({ name, input: record(input), intercepted: false }),
+          op,
+        );
+        event("tool.rejected", { name, source: "adapter", reason }, op);
+      },
+      unobservable(reason) {
+        active();
+        terminal(message.runId, "run.errored", {
+          error: { message: reason, code: "unobservable" },
+        });
+        throw new Interrupted(reason);
+      },
       async callTool(name, input, execute) {
         active();
-        validateJsonValue(input);
         const op = `operation:${++operations}`;
-        const selected = message.payload.interceptions.some(
-          (m) => m.name === name,
+        const selected =
+          message.payload.interceptAll === true ||
+          message.payload.interceptions.some((m) => m.name === name);
+        // Intent is recorded for every input, including ones that are not JSON.
+        announce(
+          "tool.requested",
+          () => ({ name, input: record(input), intercepted: selected }),
+          op,
         );
-        event("tool.requested", { name, input, intercepted: selected }, op);
         if (selected) {
           const decision = await wait(op);
           active();
@@ -271,16 +443,13 @@ export async function serveAgent(
         }
         active();
         event("tool.started", { name }, op);
+        // The agent receives exactly what the tool returned or threw. Only the
+        // recorded copy is converted to JSON.
+        let result: JsonValue;
         try {
-          const result = validateJsonValue(await execute());
-          active();
-          event(
-            "tool.completed",
-            { name, output: result, execution: "real" },
-            op,
-          );
-          return result;
+          result = await execute();
         } catch (e) {
+          if (typeof e === "object" && e !== null) thrownByTools.add(e);
           active();
           event(
             "tool.failed",
@@ -289,14 +458,21 @@ export async function serveAgent(
           );
           throw e;
         }
+        active();
+        event(
+          "tool.completed",
+          { name, output: record(result), execution: "real" },
+          op,
+        );
+        return result;
       },
       async requestApproval(input) {
         active();
         if (options.observeApprovals === false)
           throw new Error("Approval observation is disabled by this adapter");
-        validateJsonValue(input);
+        recordable(() => validateJsonValue(input));
         const op = `operation:${++operations}`;
-        event("approval.requested", { input }, op);
+        announce("approval.requested", () => ({ input }), op);
         let decision: "grant" | "reject";
         if (
           options.controlApprovals !== false &&
@@ -322,9 +498,14 @@ export async function serveAgent(
         return decision;
       },
       message(payload) {
-        event("message.created", payload);
+        needs("observe.messages");
+        event("message.created", {
+          ...payload,
+          content: record(payload.content),
+        });
       },
       modelStarted(payload) {
+        needs("observe.modelCalls");
         const op = `operation:${++operations}`;
         event("model.started", payload, op);
         return op;
@@ -355,23 +536,36 @@ export async function serveAgent(
       {},
       { runId: message.runId, correlationId: message.id },
     );
+    // With a lost request no assertion may be decided, however the handler ends.
+    const finish = (type: string, payload: () => unknown) => {
+      if (!run.active) return;
+      if (lostRequest)
+        terminal(message.runId, "run.errored", {
+          error: {
+            message: "A tool or approval request could not be recorded",
+            code: "unobservable",
+          },
+        });
+      else terminal(message.runId, type, payload());
+    };
     void Promise.resolve()
       .then(() => handler(message.payload.input, context))
       .then(
-        (result) => {
-          if (run.active)
-            terminal(message.runId, "run.completed", {
-              output: validateJsonValue(result),
-              ...(usage ? { usage } : {}),
-            });
-        },
-        (e) => {
-          if (run.active)
-            terminal(message.runId, "run.failed", {
-              error: error(e),
-              ...(usage ? { usage } : {}),
-            });
-        },
+        (result) =>
+          finish("run.completed", () => ({
+            output: validateJsonValue(result),
+            ...(usage ? { usage } : {}),
+          })),
+        (e) =>
+          isInfrastructureError(e) && !thrownByTools.has(e)
+            ? // The run says nothing about the agent: it could not be judged.
+              finish("run.errored", () => ({
+                error: { ...error(e), code: e.code },
+              }))
+            : finish("run.failed", () => ({
+                error: error(e),
+                ...(usage ? { usage } : {}),
+              })),
       )
       .catch((e) => {
         if (run.active)
@@ -394,6 +588,11 @@ export async function serveAgent(
     disconnect();
   };
   const drain = () => input.resume();
+  // Only now: nothing below can fail without reaching the restore.
+  if (restore)
+    process.stdout.write = process.stderr.write.bind(
+      process.stderr,
+    ) as typeof process.stdout.write;
   output.on("drain", drain);
   output.on("error", outputError);
   output.on("close", disconnect);
@@ -463,6 +662,7 @@ export async function serveAgent(
     output.off("drain", drain);
     output.off("error", outputError);
     output.off("close", disconnect);
+    if (restore) process.stdout.write = restore;
     input.off("error", outputError);
   }
 }

@@ -47,6 +47,10 @@
         "minLength": 1
       }
     },
+    "unmockedTools": {
+      "enum": ["reject", "allow"],
+      "type": "string"
+    },
     "timeoutMs": {
       "type": "integer",
       "minimum": 1
@@ -172,6 +176,33 @@
                 "name": {
                   "type": "string",
                   "minLength": 1
+                },
+                "input": {
+                  "$ref": "#/definitions/JsonValue"
+                },
+                "match": {
+                  "enum": ["partial", "exact"]
+                },
+                "times": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "minProperties": 1,
+                  "additionalProperties": false
+                },
+                "every": {
+                  "type": "boolean"
+                },
+                "undeclared": {
+                  "type": "boolean"
                 }
               },
               "required": ["name"],
@@ -207,6 +238,30 @@
                 "name": {
                   "type": "string",
                   "minLength": 1
+                },
+                "input": {
+                  "$ref": "#/definitions/JsonValue"
+                },
+                "match": {
+                  "enum": ["partial", "exact"]
+                },
+                "times": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "minProperties": 1,
+                  "additionalProperties": false
+                },
+                "undeclared": {
+                  "type": "boolean"
                 }
               },
               "required": ["name"],
@@ -242,6 +297,30 @@
                 "name": {
                   "type": "string",
                   "minLength": 1
+                },
+                "input": {
+                  "$ref": "#/definitions/JsonValue"
+                },
+                "match": {
+                  "enum": ["partial", "exact"]
+                },
+                "times": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "minProperties": 1,
+                  "additionalProperties": false
+                },
+                "undeclared": {
+                  "type": "boolean"
                 }
               },
               "required": ["name"],
@@ -277,6 +356,30 @@
                 "name": {
                   "type": "string",
                   "minLength": 1
+                },
+                "input": {
+                  "$ref": "#/definitions/JsonValue"
+                },
+                "match": {
+                  "enum": ["partial", "exact"]
+                },
+                "times": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "minProperties": 1,
+                  "additionalProperties": false
+                },
+                "undeclared": {
+                  "type": "boolean"
                 }
               },
               "required": ["name"],
@@ -312,9 +415,85 @@
                 "name": {
                   "type": "string",
                   "minLength": 1
+                },
+                "input": {
+                  "$ref": "#/definitions/JsonValue"
+                },
+                "match": {
+                  "enum": ["partial", "exact"]
+                },
+                "times": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "minProperties": 1,
+                  "additionalProperties": false
+                },
+                "undeclared": {
+                  "type": "boolean"
                 }
               },
               "required": ["name"],
+              "additionalProperties": false
+            },
+            "negated": {
+              "type": "boolean"
+            },
+            "requirements": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": ["id", "type", "parameters", "negated", "requirements"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "const": "tool.sequence"
+            },
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "steps": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "input": {
+                        "$ref": "#/definitions/JsonValue"
+                      },
+                      "match": {
+                        "enum": ["partial", "exact"]
+                      }
+                    },
+                    "required": ["name"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["steps"],
               "additionalProperties": false
             },
             "negated": {

@@ -47,6 +47,10 @@
         "$ref": "https://causign.dev/schemas/scenario.schema.json#/definitions/ApprovalDecision"
       }
     },
+    "unmockedTools": {
+      "enum": ["reject", "allow"],
+      "type": "string"
+    },
     "assertions": {
       "type": "array",
       "items": {

@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
 import {
+  resolveExecutable,
+  systemExecutable,
   validateMessage,
   type AgentReference,
   type ProtocolMessage,
 } from "@causign/protocol";
 import { JsonlDecoder, type ReceivedFrame } from "./jsonl.js";
+import { REDACTED, environmentSecrets } from "../redact.js";
 export interface TransportLimits {
   maxFrameBytes?: number;
   maxStderrBytes?: number;
@@ -32,6 +35,8 @@ export interface ProcessConnection {
   frames: AsyncIterable<ReceivedFrame>;
   close(): Promise<void>;
   readonly stderr: { text: string; truncated: boolean; totalBytes: number };
+  /** Values to remove from anything recorded about this connection. */
+  readonly secrets?: readonly string[];
   readonly bufferedBytes: number;
   readonly receivedBytes: number;
   readonly exit:
@@ -52,7 +57,15 @@ export function openProcess(
     throw new RangeError(
       "maxBufferedBytes must be at least 262144 bytes for Node pipe buffering",
     );
-  const child = spawn(agent.command, agent.args, {
+  // Node's own error for this would print the value in escaped form.
+  for (const [name, value] of Object.entries(agent.env ?? {}))
+    if (value.includes("\0"))
+      throw new Error(`Agent env ${name} contains a NUL byte`);
+  if (Object.values(agent.env ?? {}).includes(REDACTED))
+    throw new Error(
+      "Agent env holds redacted placeholders. Open the process from the configured agent, not from a recorded plan",
+    );
+  const child = spawn(resolveExecutable(agent.command, agent.env), agent.args, {
     shell: false,
     cwd: agent.cwd,
     env: agent.env ? { ...process.env, ...agent.env } : process.env,
@@ -113,7 +126,7 @@ export function openProcess(
           if (ended) return;
           if (process.platform === "win32" && child.pid) {
             const killer = spawn(
-              "taskkill.exe",
+              systemExecutable("taskkill.exe"),
               ["/pid", String(child.pid), "/T", "/F"],
               { windowsHide: true, stdio: "ignore" },
             );
@@ -232,7 +245,8 @@ export function openProcess(
         diagnostic: { kind: "spawn-error", message: spawnError.message },
       };
   }
-  return {
+  const secrets = environmentSecrets(agent.env);
+  const connection: ProcessConnection = {
     frames: { [Symbol.asyncIterator]: frames },
     close,
     async send(message) {
@@ -271,4 +285,6 @@ export function openProcess(
       return exit;
     },
   };
+  // Not enumerable, so that logging or serializing a connection shows nothing.
+  return Object.defineProperty(connection, "secrets", { value: secrets });
 }

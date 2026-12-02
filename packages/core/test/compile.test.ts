@@ -1,5 +1,5 @@
 import { it, expect as check } from "vitest";
-import { agentTest, expect } from "../../sdk/src/index.js";
+import { agentTest as defineTest, expect } from "../../sdk/src/index.js";
 import {
   inspectScenario,
   prepareScenario,
@@ -11,6 +11,8 @@ import {
   type CausignConfig,
 } from "@causign/protocol";
 import { ready } from "../../protocol/test/fixtures.js";
+import { asserting } from "../../../tests/neutral.js";
+const agentTest = asserting(defineTest);
 const config: CausignConfig = {
   schemaVersion: "1",
   agents: { billing: { command: "never-executed", args: [] } },

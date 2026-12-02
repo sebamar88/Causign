@@ -14,6 +14,13 @@ import {
   type JsonValue,
 } from "@causign/protocol";
 import { resolveConfiguration } from "./config.js";
+import {
+  redactAgent,
+  redactDefinition,
+  redactEvaluators,
+  redactInspected,
+  environmentSecrets,
+} from "./redact.js";
 import { defaultTransportLimits } from "./transport/process.js";
 export interface PreparedScenario {
   definition: ScenarioDefinition;
@@ -33,6 +40,7 @@ const matcherRequirements: Record<AssertionDefinition["type"], string[]> = {
   "tool.completed": ["observe.toolResults"],
   "tool.mocked": ["observe.toolResults", "intercept.tools"],
   "tool.blocked": ["observe.toolRejections"],
+  "tool.sequence": ["observe.toolRequests"],
   "approval.requested": ["observe.approvals"],
   "approval.granted": ["observe.approvals"],
   "approval.rejected": ["observe.approvals"],
@@ -56,11 +64,27 @@ function canonical(value: JsonValue): string {
     .map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`)
     .join(",")}}`;
 }
+/** The schema cannot express these, and either one yields an assertion that
+ * cannot fail. Applied to scenarios and to plans that arrive ready-made. */
+export function checkBounds(assertion: AssertionDefinition): void {
+  const { times, every } = assertion.parameters as {
+    times?: { min?: number; max?: number };
+    every?: boolean;
+  };
+  if (times && (every || (times.min ?? 0) > (times.max ?? Infinity)))
+    throw new Error(
+      `${assertion.id}: times needs min <= max and cannot be combined with "only requested with"`,
+    );
+}
 export function prepareScenario(
   def: ScenarioDefinition,
   config: CausignConfig,
 ): PreparedScenario {
   const definition = structuredClone(validateScenario(def));
+  if (!definition.assertions.length && !definition.skipReason)
+    throw new Error(
+      `Scenario "${definition.name}" declares no assertions, so it cannot verify anything`,
+    );
   const mockNames = new Set<string>();
   for (const mock of definition.mocks) {
     if (mockNames.has(mock.name))
@@ -72,6 +96,7 @@ export function prepareScenario(
     if (assertionIds.has(assertion.id))
       throw new Error(`Duplicate assertion ID: ${assertion.id}`);
     assertionIds.add(assertion.id);
+    checkBounds(assertion);
   }
   const rules = new Set<string>();
   for (const rule of definition.approvalDecisions ?? []) {
@@ -87,6 +112,9 @@ export function prepareScenario(
   const resolved = resolveConfiguration(definition.agent, ids, config);
   const requirements = new Set(definition.requirements);
   for (const assertion of definition.assertions) {
+    // Arguments are recorded on the request, whatever is asserted about them.
+    if ("input" in assertion.parameters)
+      requirements.add("observe.toolRequests");
     for (const r of [
       ...matcherRequirements[assertion.type],
       ...assertion.requirements,
@@ -100,6 +128,15 @@ export function prepareScenario(
     ];
   }
   if (definition.mocks.length) requirements.add("intercept.tools");
+  // Declaring mocks states that tools must not run unsupervised, so a mistyped
+  // or missing mock blocks the call. Mock-free scenarios keep running real tools
+  // unless they opt in.
+  definition.unmockedTools ??= definition.mocks.length ? "reject" : "allow";
+  if (definition.unmockedTools === "reject") {
+    requirements.add("intercept.tools");
+    requirements.add("intercept.all");
+    requirements.add("observe.toolRejections");
+  }
   if (definition.approvalDecisions?.length)
     requirements.add("control.approvals");
   if (requirements.has("intercept.tools")) {
@@ -110,22 +147,55 @@ export function prepareScenario(
     requirements.add("observe.approvals");
   return freeze({ definition, ...resolved, requirements: [...requirements] });
 }
+/** Names whose absence an assertion would accept, checked against the tools the
+ * adapter declared. Adapters that declare none cannot be checked. */
+function unknownTools(
+  definition: ScenarioDefinition,
+  ready: AdapterReady,
+): string[] {
+  const { capabilities } = ready.payload;
+  if (!capabilities.includes("declare.tools")) return [];
+  const known = new Set(
+    capabilities.flatMap((c) => (c.startsWith("tool:") ? [c.slice(5)] : [])),
+  );
+  const names = definition.assertions.flatMap((a) => {
+    if (a.type === "tool.sequence")
+      return a.negated ? a.parameters.steps.map((s) => s.name) : [];
+    if (!("name" in a.parameters)) return [];
+    if ("undeclared" in a.parameters && a.parameters.undeclared) return [];
+    const absent =
+      a.negated ||
+      ("times" in a.parameters &&
+        a.parameters.times !== undefined &&
+        !a.parameters.times.min);
+    return absent ? [a.parameters.name] : [];
+  });
+  return [...new Set(names.filter((name) => !known.has(name)))];
+}
 export function negotiateScenario(
   prepared: PreparedScenario,
   ready: AdapterReady,
 ): NegotiatedScenario {
   const negotiation = negotiate(ready, prepared.requirements);
   if (negotiation.status !== "READY") return negotiation;
+  const unknown = unknownTools(prepared.definition, ready);
+  if (unknown.length)
+    return {
+      status: "ERROR",
+      reason: `The agent declares no tool named ${unknown.join(", ")}; an assertion about its absence would always pass`,
+    };
   try {
     const plan = validatePlan({
       id: `plan_${randomUUID()}`,
       scenarioId: prepared.definition.id,
-      agent: structuredClone(prepared.agent),
+      // Plans are persisted. Only environment variable names are recorded.
+      agent: redactAgent(structuredClone(prepared.agent)),
       protocol: negotiation.protocol,
       capabilities: negotiation.capabilities,
       input: structuredClone(prepared.definition.input),
       requirements: [...prepared.requirements],
       interceptions: structuredClone(prepared.definition.mocks),
+      unmockedTools: prepared.definition.unmockedTools,
       approvalDecisions: structuredClone(
         prepared.definition.approvalDecisions ?? [],
       ),
@@ -147,5 +217,28 @@ export function inspectScenario(
   def: ScenarioDefinition,
   config: CausignConfig,
 ): Inspection {
-  return { ...prepareScenario(def, config), compatibility: "unverified" };
+  const prepared = prepareScenario(def, config);
+  const secrets = environmentSecrets(prepared.agent.env);
+  // Inspection is printed. Configured environment values must not appear in it.
+  const evaluators = redactEvaluators(prepared.evaluators, secrets);
+  return {
+    definition: redactInspected(
+      redactDefinition(prepared.definition, secrets),
+      ["name"],
+      secrets,
+    ),
+    evaluators: Object.fromEntries(
+      Object.entries(evaluators).map(([id, evaluator]) => [
+        id,
+        redactInspected(evaluator, ["module", "provider", "model"], secrets),
+      ]),
+    ),
+    requirements: prepared.requirements,
+    agent: redactInspected(
+      redactAgent(prepared.agent, secrets),
+      ["command", "cwd"],
+      secrets,
+    ),
+    compatibility: "unverified",
+  };
 }

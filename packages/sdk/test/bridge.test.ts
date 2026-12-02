@@ -412,7 +412,10 @@ describe("agent bridge", () => {
     const f = await fixture(async (_: any, c: any) =>
       c.rejectTool("fake", null, { source: "policy", reason: "denied" }),
     );
-    await f.until("run.failed");
+    // The request was never recorded, so the run is unobservable, not FAIL.
+    expect((await f.until("run.errored")).payload.error.code).toBe(
+      "unobservable",
+    );
     expect(f.messages.some((m) => m.type === "tool.rejected")).toBe(false);
     await f.close();
   });
@@ -461,19 +464,24 @@ describe("agent bridge", () => {
     expect(real).not.toHaveBeenCalled();
     await f.close();
   });
-  it("descriptor guard rejects accessors without executing them", async () => {
+  it("descriptor guard records accessors without executing them", async () => {
     const getter = vi.fn(() => null);
     const value = Object.defineProperty({}, "secret", {
       enumerable: true,
       get: getter,
     });
     const real = vi.fn(async () => null);
-    const f = await fixture((_: any, c: any) =>
-      c.callTool("fake", value, real),
+    const f = await fixture(
+      (_: any, c: any) => c.callTool("fake", value, real),
+      false,
     );
-    await f.until("run.failed");
+    await f.until("run.completed");
     expect(getter).not.toHaveBeenCalled();
-    expect(real).not.toHaveBeenCalled();
+    // EC-13: evidence capture never blocks the tool; it records why instead.
+    expect(real).toHaveBeenCalledOnce();
+    expect((await f.until("tool.requested")).payload.input).toEqual({
+      "causign.unrecorded": "value contains accessors",
+    });
     await f.close();
   });
   it("default capabilities make no message model usage or cost promises", async () => {

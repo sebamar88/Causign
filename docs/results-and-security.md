@@ -19,12 +19,42 @@ choose artifact visibility and retention appropriate to your project.
 
 ## Status semantics
 
-Scenario statuses are PASS, FAIL, ERROR, INCOMPATIBLE and SKIP. Assertions use
-PASS, FAIL, ERROR and NOT_EVALUATED. Suite severity is ERROR (2) > INCOMPATIBLE
-(3) > FAIL (1) > PASS/SKIP (0). Explicit user interruption returns 130; empty
-suites are ERROR. A completed run can fail assertions. Domain failure is FAIL;
-protocol, transport or evaluator failure is ERROR. Detected missing capabilities
-before execution start no run.
+| Status         | Meaning                                                               |
+| -------------- | --------------------------------------------------------------------- |
+| `PASS`         | Every declared assertion passed on what the adapter reported          |
+| `FAIL`         | Recorded behavior violated an assertion, or the agent itself failed   |
+| `ERROR`        | The run could not be judged                                           |
+| `INCOMPATIBLE` | The adapter or protocol cannot provide required evidence; nothing ran |
+| `SKIP`         | The scenario has a `skipReason`                                       |
+
+**A `PASS` is not a guarantee** that the agent is safe, that its answer is true,
+or that business rules hold. It covers the assertions you wrote, in this run,
+within what the adapter can observe.
+
+| What happened                                                | Status         | Diagnostic                                   |
+| ------------------------------------------------------------ | -------------- | -------------------------------------------- |
+| Model asked for something forbidden or invalid               | `FAIL`         | the assertion                                |
+| Agent or domain code threw; tool error escaped               | `FAIL`         |                                              |
+| Tool failed and the agent handled it                         | by assertions  |                                              |
+| Provider unreachable or 5xx                                  | `ERROR`        | `provider-unavailable`                       |
+| Provider 429                                                 | `ERROR`        | `provider-rate-limited`                      |
+| Provider 401 or 403                                          | `ERROR`        | `provider-authentication`                    |
+| Provider timeout                                             | `ERROR`        | `provider-timeout`                           |
+| Any other failed model call, including 400                   | `ERROR`        | `provider-error`                             |
+| Scenario timeout, crash, protocol violation                  | `ERROR`        | `interrupted`, `execution-error`, and others |
+| Evaluator threw or returned nonsense                         | `ERROR`        | the assertion                                |
+| Missing capability or protocol version                       | `INCOMPATIBLE` | `negotiation`                                |
+| Tool or approval violation recorded, whatever happened after | `FAIL`         | the error is kept                            |
+
+A 400 can be the agent's own fault (an oversized or malformed request). It reads
+`ERROR`, so treat repeated `provider-error` results as something to investigate.
+A violation already on record keeps the scenario `FAIL` through an outage, crash
+or timeout. A violation that was never recorded cannot, so do not let a pipeline
+ignore `ERROR`.
+
+Assertions use PASS, FAIL, ERROR and NOT_EVALUATED. Suite severity is ERROR (2) >
+INCOMPATIBLE (3) > FAIL (1) > PASS/SKIP (0). Explicit user interruption returns
+130; empty suites are ERROR.
 
 ```mermaid
 flowchart TD
@@ -56,7 +86,61 @@ Inspect rejection provenance rather than treating every rejection as a runner
 security block. Fail-closed interception requires exactly one valid explicit
 decision. Timeouts, invalid replies, disconnect and cancellation never grant it.
 
+## Environment values and executables
+
+Values under `agents.<name>.env` are passed to the agent process and replaced
+with `[redacted]` in plans, inspection output, traces, results, diagnostics,
+console output and report data. Assertions are still evaluated against real
+values. A value is redacted when it is at least 8 characters, or at least 4 and
+its variable name contains KEY, TOKEN, SECRET, PASSW, CREDENTIAL, AUTH or
+COOKIE. A non-secret value that long is redacted too.
+
+Redaction is **not** a guarantee for:
+
+- Inherited secrets under unremarkable names. Inherited values are redacted only
+  when the variable name looks like a credential (KEY, TOKEN, SECRET, PASS,
+  `_PWD`, CREDENTIAL, AUTH, COOKIE) or the value is a connection URL with a
+  password. A short ordinary value under such a name is redacted too.
+- Output that evaluators or configuration modules write straight to the console,
+  unhandled errors printed by Node, and artifacts written by earlier versions.
+- Identifiers, tool names and requirements in `inspect` output.
+- A credential interpolated into `agent.command` or `agent.cwd` in saved plans.
+- The password alone of a connection URL set in `agent.env`.
+- Secrets placed in `args`, `metadata`, scenario files or evaluator options.
+- Transformed copies: base64, URL encoding, hashes, splitting across messages,
+  or values shorter than the thresholds.
+- Anything the agent, tools or evaluators send elsewhere, including their own
+  files and network calls. Evaluators receive real output.
+- Expected values you write into assertions are your own text; matching secret
+  values in them are redacted only in result and plan copies.
+
+`executePlan` receives an already open connection. Plans produced by Causign hold
+placeholders, so open the process from your configuration, never from a plan.
+
+On Windows, a bare command such as `node` is resolved only through absolute
+`PATH` entries, never the working directory. To run a program located in the
+agent directory, write an explicit path such as `./agent.exe`. An absolute
+`PATH` entry inside a project, such as `node_modules/.bin` added by package
+scripts, is still trusted. This does not protect against DLL planting or a
+modified `PATH`.
+
+## Logs in artifacts
+
+Since `console.log` goes to stderr, whatever your application logs is kept as a
+`stderr` diagnostic in results and traces, also on `PASS`. Only values derived
+from environment variables are redacted. A token fetched at run time or customer
+data that gets logged is stored in clear text.
+
 ## Boundaries
+
+Causign trusts the adapter. It sees what is routed through it:
+
+- Calls made around `callTool` or the instrumented tools are invisible.
+- A faulty or hostile adapter can report anything, including a clean run.
+- Tool calls attempted after the handler returned leave no evidence (EC-18).
+- The agent inherits the whole parent environment, credentials included.
+- Evaluator and configuration modules run inside the runner with its privileges.
+- Mocks stop the instrumented implementation only; hooks and validators still run.
 
 Process isolation is not a filesystem/network/credential sandbox. Effects outside
 instrumentation are outside observed evidence; untrusted adapters may conceal

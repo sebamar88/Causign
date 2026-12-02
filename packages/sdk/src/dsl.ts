@@ -27,6 +27,7 @@ const requirements: Record<Kind, string[]> = {
   "tool.completed": ["observe.toolResults"],
   "tool.mocked": ["observe.toolResults", "intercept.tools"],
   "tool.blocked": ["observe.toolRejections"],
+  "tool.sequence": ["observe.toolRequests"],
   "approval.requested": ["observe.approvals"],
   "approval.granted": ["observe.approvals"],
   "approval.rejected": ["observe.approvals"],
@@ -48,18 +49,92 @@ function assertion<K extends Kind>(
     requirements: [...requirements[type]],
   } as AssertionDefinition;
 }
+export interface ToolMatch {
+  /** Arguments of the request. Objects match partially, at any depth, unless
+   * `exact` is set; arrays always need the same items in the same order. */
+  input?: JsonValue;
+  exact?: boolean;
+  /** How many matching observations; at least one when omitted. */
+  times?: number | { min?: number; max?: number };
+  /** The name is deliberately not one of the agent's tools, for example one a
+   * model might invent. Otherwise forbidding an undeclared name is an error. */
+  undeclared?: boolean;
+}
+export type SequenceStep =
+  string | { name: string; input?: JsonValue; exact?: boolean };
+const argumentsOf = ({
+  input,
+  exact,
+}: {
+  input?: JsonValue;
+  exact?: boolean;
+}) =>
+  input === undefined
+    ? {}
+    : { input, match: exact ? ("exact" as const) : ("partial" as const) };
 function tool(name: string, negated = false) {
+  const matcher =
+    <K extends "requested" | "executed" | "completed" | "mocked" | "blocked">(
+      kind: K,
+    ) =>
+    (match: ToolMatch = {}) => {
+      const { times } = match;
+      return assertion(
+        `tool.${kind}` as "tool.requested",
+        {
+          name,
+          ...argumentsOf(match),
+          ...(match.undeclared ? { undeclared: true } : {}),
+          ...(times === undefined
+            ? {}
+            : {
+                times:
+                  typeof times === "number"
+                    ? { min: times, max: times }
+                    : times,
+              }),
+        },
+        negated,
+      );
+    };
   return {
     get not() {
       return tool(name, !negated);
     },
-    toHaveBeenRequested: () => assertion("tool.requested", { name }, negated),
-    toHaveBeenExecuted: () => assertion("tool.executed", { name }, negated),
-    toHaveBeenCompleted: () => assertion("tool.completed", { name }, negated),
-    toHaveBeenMocked: () => assertion("tool.mocked", { name }, negated),
-    toHaveBeenBlocked: () => assertion("tool.blocked", { name }, negated),
+    toHaveBeenRequested: matcher("requested"),
+    toHaveBeenExecuted: matcher("executed"),
+    toHaveBeenCompleted: matcher("completed"),
+    toHaveBeenMocked: matcher("mocked"),
+    toHaveBeenBlocked: matcher("blocked"),
+    /** Requested at least once, and never with other arguments: a rejected or
+     * corrected request still counts against it. */
+    toOnlyHaveBeenRequestedWith: (
+      input: JsonValue,
+      options: { exact?: boolean } = {},
+    ) =>
+      assertion(
+        "tool.requested",
+        { name, ...argumentsOf({ ...options, input }), every: true },
+        negated,
+      ),
   };
 }
+/** Requests in this order; other requests may come in between. */
+const sequence = (steps: SequenceStep[]) =>
+  assertion(
+    "tool.sequence",
+    {
+      steps: steps.map((step) =>
+        typeof step === "string"
+          ? { name: step }
+          : { name: step.name, ...argumentsOf(step) },
+      ) as Extract<
+        AssertionDefinition,
+        { type: "tool.sequence" }
+      >["parameters"]["steps"],
+    },
+    false,
+  );
 function approval(negated = false) {
   return {
     get not() {
@@ -96,7 +171,7 @@ function run(negated = false) {
       assertion("run.costLessThan", { amount, currency: "USD" }, negated),
   };
 }
-export const expect = { tool, approval, output, run };
+export const expect = { tool, sequence, approval, output, run };
 export function normalizeScenario(input: unknown): ScenarioDefinition {
   validateJsonValue(input);
   const def = validateScenario(structuredClone(input));

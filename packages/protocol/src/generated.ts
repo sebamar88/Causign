@@ -46,6 +46,14 @@ export type AssertionDefinition =
       type: "tool.requested";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        every?: boolean;
+        undeclared?: boolean;
       };
       negated: boolean;
       requirements: string[];
@@ -55,6 +63,13 @@ export type AssertionDefinition =
       type: "tool.executed";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        undeclared?: boolean;
       };
       negated: boolean;
       requirements: string[];
@@ -64,6 +79,13 @@ export type AssertionDefinition =
       type: "tool.completed";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        undeclared?: boolean;
       };
       negated: boolean;
       requirements: string[];
@@ -73,6 +95,13 @@ export type AssertionDefinition =
       type: "tool.mocked";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        undeclared?: boolean;
       };
       negated: boolean;
       requirements: string[];
@@ -82,6 +111,36 @@ export type AssertionDefinition =
       type: "tool.blocked";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        undeclared?: boolean;
+      };
+      negated: boolean;
+      requirements: string[];
+    }
+  | {
+      id: string;
+      type: "tool.sequence";
+      parameters: {
+        /**
+         * @minItems 1
+         */
+        steps: [
+          {
+            name: string;
+            input?: JsonValue;
+            match?: "partial" | "exact";
+          },
+          ...{
+            name: string;
+            input?: JsonValue;
+            match?: "partial" | "exact";
+          }[]
+        ];
       };
       negated: boolean;
       requirements: string[];
@@ -156,6 +215,7 @@ export interface ScenarioDefinition {
   approvalDecisions?: ApprovalDecision[];
   assertions: AssertionDefinition[];
   requirements: string[];
+  unmockedTools?: "reject" | "allow";
   timeoutMs: number;
   skipReason?: string;
   metadata?: {
@@ -284,6 +344,14 @@ export type AssertionDefinition =
       type: "tool.requested";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        every?: boolean;
+        undeclared?: boolean;
       };
       negated: boolean;
       requirements: string[];
@@ -293,6 +361,13 @@ export type AssertionDefinition =
       type: "tool.executed";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        undeclared?: boolean;
       };
       negated: boolean;
       requirements: string[];
@@ -302,6 +377,13 @@ export type AssertionDefinition =
       type: "tool.completed";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        undeclared?: boolean;
       };
       negated: boolean;
       requirements: string[];
@@ -311,6 +393,13 @@ export type AssertionDefinition =
       type: "tool.mocked";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        undeclared?: boolean;
       };
       negated: boolean;
       requirements: string[];
@@ -320,6 +409,36 @@ export type AssertionDefinition =
       type: "tool.blocked";
       parameters: {
         name: string;
+        input?: JsonValue;
+        match?: "partial" | "exact";
+        times?: {
+          min?: number;
+          max?: number;
+        };
+        undeclared?: boolean;
+      };
+      negated: boolean;
+      requirements: string[];
+    }
+  | {
+      id: string;
+      type: "tool.sequence";
+      parameters: {
+        /**
+         * @minItems 1
+         */
+        steps: [
+          {
+            name: string;
+            input?: JsonValue;
+            match?: "partial" | "exact";
+          },
+          ...{
+            name: string;
+            input?: JsonValue;
+            match?: "partial" | "exact";
+          }[]
+        ];
       };
       negated: boolean;
       requirements: string[];
@@ -394,6 +513,7 @@ export interface RunPlan {
   requirements: string[];
   interceptions: ToolMock[];
   approvalDecisions: ApprovalDecision[];
+  unmockedTools?: "reject" | "allow";
   assertions: AssertionDefinition[];
   limits: ExecutionLimits;
   metadata?: {
@@ -532,6 +652,7 @@ export interface RunStart {
   timestamp: string;
   payload: {
     input: JsonValue;
+    interceptAll?: boolean;
     interceptions: ToolMock[];
     approvalDecisions: ApprovalDecision[];
     limits: ExecutionLimits;
@@ -993,6 +1114,7 @@ export interface RunStart {
   timestamp: string;
   payload: {
     input: JsonValue;
+    interceptAll?: boolean;
     interceptions: ToolMock[];
     approvalDecisions: ApprovalDecision[];
     limits: ExecutionLimits;

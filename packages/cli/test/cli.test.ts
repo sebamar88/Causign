@@ -9,6 +9,7 @@ import { inspectDefinitions } from "../src/inspect.js";
 import { discover } from "../src/discover.js";
 import { runSuite, validateScenarioCollection } from "@causign/core";
 import { createScenarioCollector } from "../../sdk/src/dsl.js";
+import { neutral } from "../../../tests/neutral.js";
 const def: any = {
   schemaVersion: "1",
   id: "s",
@@ -16,7 +17,7 @@ const def: any = {
   agent: "a",
   input: null,
   mocks: [],
-  assertions: [],
+  assertions: [neutral],
   requirements: [],
   timeoutMs: 100,
 };

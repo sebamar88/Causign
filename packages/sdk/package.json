@@ -2,6 +2,7 @@
   "name": "@causign/sdk",
   "version": "0.1.1",
   "description": "Declarative scenarios and agent bridge SDK for Causign",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": {
