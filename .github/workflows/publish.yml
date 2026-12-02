@@ -18,7 +18,8 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main' && inputs.confirm == 'publish'
     environment: npm-publish
-    runs-on: ubuntu-latest
+    # Pinned: newer images have no Python 3.12.10.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

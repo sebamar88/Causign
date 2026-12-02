@@ -28,7 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # Pinned: newer images have no Python 3.12.10.
+          - os: ubuntu-24.04
             arch: x64
           - os: windows-latest
             arch: x64
