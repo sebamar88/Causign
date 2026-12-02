@@ -1,0 +1,9 @@
+node_modules/
+dist/
+results/
+.budget/
+vendor/
+scenarios/selected.tmp.causign.ts
+.env
+.env.*
+*.env

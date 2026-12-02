@@ -2,6 +2,7 @@
   "name": "@causign/cli",
   "version": "0.1.1",
   "description": "CLI for agent testing, discovery and local failure reports",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "causign": "./dist/bin.js"
@@ -22,7 +23,7 @@
     "@causign/protocol": "workspace:*",
     "@causign/core": "workspace:*",
     "tsx": "4.23.15",
-    "picomatch": "4.0.3"
+    "picomatch": "4.0.7"
   },
   "devDependencies": {
     "@types/picomatch": "4.0.2"

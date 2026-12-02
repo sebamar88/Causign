@@ -353,6 +353,9 @@
             "input": {
               "$ref": "https://causign.dev/schemas/scenario.schema.json#/definitions/JsonValue"
             },
+            "interceptAll": {
+              "type": "boolean"
+            },
             "interceptions": {
               "type": "array",
               "items": {

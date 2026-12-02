@@ -1,8 +1,10 @@
-# Automatic npm publishing
+# npm publishing
 
-The `Publish npm packages` Action runs when a package manifest changes on `main`. It can also be started from Actions > Publish npm packages > Run workflow, selecting `main`.
+The `Publish npm packages` Action runs only when started by hand: Actions > Publish npm packages > Run workflow, selecting `main` and typing `publish` in the confirmation field. A push or merge never publishes.
 
-Change the version in each package you intend to release. Keep other packages unchanged. Merge the change into main; the workflow installs frozen dependencies, verifies generated contracts, lints, builds/tests, and runs clean-consumer packed acceptance before publishing.
+The job uses the `npm-publish` environment. GitHub creates a missing environment without any protection, so add required reviewers to it under Settings > Environments, and store `NPM_TOKEN` there instead of as a repository secret.
+
+Change the version in each package you intend to release. Keep other packages unchanged. Merge the change into main, then start the workflow; it installs frozen dependencies, verifies generated contracts, lints, builds/tests, and runs clean-consumer packed acceptance before publishing.
 
 The publisher compares every public package's exact version with the npm registry. Existing versions are skipped; missing versions are packed with pnpm and published with npm in workspace dependency order. This preserves pnpm's workspace dependency replacement in the tarballs. A registry error stops the job rather than treating the package as unpublished.
 

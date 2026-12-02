@@ -15,8 +15,11 @@ import {
   type RunPlan,
   type Trace,
   type AgentReference,
+  type AssertionResult,
+  type Diagnostic,
 } from "@causign/protocol";
-import { prepareScenario, negotiateScenario } from "./compile.js";
+import { messageEvidence } from "./assertions/output.js";
+import { prepareScenario, negotiateScenario, checkBounds } from "./compile.js";
 import {
   openProcess,
   defaultTransportLimits,
@@ -30,6 +33,14 @@ import {
   type EvaluatorModuleLoader,
 } from "./assertions/evaluate.js";
 import { TraceCollector } from "./trace.js";
+import {
+  longestFirst,
+  redactText,
+  redactPlan,
+  redactResult,
+  redactTrace,
+  environmentSecrets,
+} from "./redact.js";
 import { scenarioStatus } from "./results.js";
 export { suiteExitCode } from "./results.js";
 export { runSuite } from "./suite.js";
@@ -91,6 +102,53 @@ interface Context {
   iterator: AsyncIterator<import("./transport/jsonl.js").ReceivedFrame>;
   deadline: Deadline;
 }
+function frameProblem(
+  frame: import("./transport/jsonl.js").ReceivedFrame,
+  secrets: readonly string[],
+): string {
+  if (frame.diagnostic?.kind !== "invalid-json")
+    return frame.diagnostic?.message ?? "Invalid frame";
+  // Redact before shortening, or a cut secret would no longer be recognized.
+  const line = redactText(frame.raw, secrets, frame.truncated).slice(0, 200);
+  return `Frame is not JSON. The agent wrote this to stdout, which carries the protocol: ${JSON.stringify(line)}. Write logs to stderr before serveAgent starts`;
+}
+/** What the process itself can say about a failure to start talking. */
+async function startupDiagnostics(
+  connection: ProcessConnection,
+  agent: AgentReference,
+  message: string,
+  secrets: readonly string[],
+): Promise<ScenarioResult["diagnostics"]> {
+  // Closing first lets the exit status and the last of stderr arrive.
+  await connection.close();
+  const { exit, stderr } = connection;
+  const status = exit?.error
+    ? exit.error
+    : typeof exit?.code === "number"
+      ? `exited with code ${exit.code}`
+      : exit?.signal
+        ? `ended by ${exit.signal}`
+        : "exit status unknown";
+  const command = [agent.command, ...agent.args].join(" ");
+  return [
+    {
+      kind: "setup-error",
+      message: `${message} (command: ${command}; ${status})`,
+    },
+    ...(stderr?.totalBytes
+      ? [
+          {
+            kind: "stderr",
+            message: redactText(stderr.text, secrets, stderr.truncated).slice(
+              0,
+              8192,
+            ),
+            truncated: stderr.truncated || stderr.text.length > 8192,
+          },
+        ]
+      : []),
+  ];
+}
 async function handshake(
   connection: ProcessConnection,
   options: RunOptions,
@@ -117,7 +175,9 @@ async function handshake(
     const f = await deadline.wait(iterator.next());
     if (f.done || f.value.diagnostic || !f.value.message)
       throw new Error(
-        f.value?.diagnostic?.message ?? "Disconnected during handshake",
+        f.done || !f.value.diagnostic
+          ? "Disconnected during handshake"
+          : frameProblem(f.value, connection.secrets ?? []),
       );
     const ready = validateMessage(f.value.message);
     validateDirection(ready, "adapter");
@@ -152,10 +212,25 @@ export async function runScenario(
   config: CausignConfig,
   options: RunOptions = {},
 ): Promise<ScenarioResult> {
+  // Filled as soon as the agent is resolved; applied at the single exit.
+  const secrets: string[] = [];
+  return redactResult(
+    await runScenarioWith(def, config, options, secrets),
+    secrets,
+  );
+}
+async function runScenarioWith(
+  def: ScenarioDefinition,
+  config: CausignConfig,
+  options: RunOptions,
+  secrets: string[],
+): Promise<ScenarioResult> {
   let connection: ProcessConnection | undefined;
   let context: Context | undefined;
+  let agent: AgentReference | undefined;
   try {
     const prepared = prepareScenario(def, config);
+    secrets.push(...environmentSecrets(prepared.agent.env));
     if (prepared.definition.skipReason)
       return {
         schemaVersion: "1",
@@ -166,6 +241,7 @@ export async function runScenario(
           { kind: "skip", message: prepared.definition.skipReason },
         ],
       };
+    agent = prepared.agent;
     connection = (options.connectionFactory ?? openProcess)(
       prepared.agent,
       options.limits ?? {},
@@ -183,7 +259,16 @@ export async function runScenario(
         scenarioId: def.id,
         status: negotiated.status,
         assertions: [],
-        diagnostics: [{ kind: "negotiation", message: negotiated.reason }],
+        diagnostics: [
+          {
+            kind: "negotiation",
+            message:
+              negotiated.status === "INCOMPATIBLE" &&
+              negotiated.missingCapabilities.includes("intercept.all")
+                ? `${negotiated.reason}. This adapter cannot block unmocked tools. Upgrade it, or set unmockedTools: "allow" to let them run for real`
+                : negotiated.reason,
+          },
+        ],
         ...(negotiated.status === "INCOMPATIBLE"
           ? { missingCapabilities: negotiated.missingCapabilities }
           : {}),
@@ -198,25 +283,30 @@ export async function runScenario(
         prepared.evaluators,
         options.evaluatorModuleLoader,
       ));
-    await options.onPlan?.(structuredClone(plan));
+    await options.onPlan?.(structuredClone(redactPlan(plan, secrets)));
     return await executeConfigured(
       plan,
       connection,
       { ...options, evaluatorRegistry: registry },
       context,
+      secrets,
     );
   } catch (e) {
+    const interrupted = reason(e) === "interrupted";
     return {
       schemaVersion: "1",
       scenarioId: def.id,
       status: "ERROR",
       assertions: [],
-      diagnostics: [
-        {
-          kind: reason(e) === "interrupted" ? "interrupted" : "setup-error",
-          message: reason(e),
-        },
-      ],
+      diagnostics:
+        connection && agent && !context && !interrupted
+          ? await startupDiagnostics(connection, agent, reason(e), secrets)
+          : [
+              {
+                kind: interrupted ? "interrupted" : "setup-error",
+                message: reason(e),
+              },
+            ],
     };
   } finally {
     context?.deadline.dispose();
@@ -228,10 +318,40 @@ export async function executePlan(
   connection: ProcessConnection,
   options: RunOptions = {},
 ): Promise<ScenarioResult> {
+  // Plans produced by Causign hold no values. A hand-built plan might.
+  // The connection knows the values it passed to the agent.
+  let secrets = longestFirst([
+    ...(connection.secrets ?? []),
+    ...environmentSecrets(undefined),
+  ]);
+  try {
+    secrets = longestFirst([
+      ...secrets,
+      ...environmentSecrets(input.agent.env),
+    ]);
+  } catch {
+    // An invalid plan is reported by validation below.
+  }
+  return redactResult(
+    await executePlanWith(input, connection, options, secrets),
+    secrets,
+  );
+}
+async function executePlanWith(
+  input: RunPlan,
+  connection: ProcessConnection,
+  options: RunOptions,
+  secrets: string[],
+): Promise<ScenarioResult> {
   let plan: RunPlan | undefined;
   let context: Context | undefined;
   try {
     plan = structuredClone(validatePlan(input));
+    plan.assertions.forEach(checkBounds);
+    if (plan.unmockedTools === undefined && plan.interceptions.length)
+      throw new Error(
+        'This plan has mocks but no unmockedTools policy, so replaying it could run real tools. Set unmockedTools to "reject" or "allow"',
+      );
     const h = await handshake(connection, options, plan.requirements);
     context = h.context;
     const n = negotiate(h.ready, plan.requirements);
@@ -254,8 +374,8 @@ export async function executePlan(
       )
     )
       throw new Error("Connection capabilities differ from immutable plan");
-    await options.onPlan?.(structuredClone(plan));
-    return await executeConfigured(plan, connection, options, context);
+    await options.onPlan?.(structuredClone(redactPlan(plan, secrets)));
+    return await executeConfigured(plan, connection, options, context, secrets);
   } catch (e) {
     return {
       schemaVersion: "1",
@@ -279,6 +399,7 @@ async function executeConfigured(
   connection: ProcessConnection,
   options: RunOptions,
   context: Context,
+  secrets: readonly string[],
 ): Promise<ScenarioResult> {
   const runId = `run_${randomUUID()}`,
     limits = { ...defaultTransportLimits, ...plan.limits, ...options.limits },
@@ -287,6 +408,7 @@ async function executeConfigured(
       runId,
       limits.maxTraceBytes,
       limits.maxMessages,
+      secrets,
     ),
     trace = collector.trace;
   const { session, iterator, deadline } = context;
@@ -310,6 +432,7 @@ async function executeConfigured(
       payload: {
         input: plan.input,
         interceptions: plan.interceptions,
+        ...(plan.unmockedTools === "reject" ? { interceptAll: true } : {}),
         approvalDecisions: plan.approvalDecisions,
         limits: plan.limits,
       },
@@ -369,6 +492,17 @@ async function executeConfigured(
           message.type === "run.completed" || message.type === "run.failed"
             ? "complete"
             : "incomplete";
+        if (message.type === "run.errored")
+          collector.diagnostic({
+            // Adapters may send anything; only a plain slug names a diagnostic.
+            kind: /^[a-z][a-z0-9-]{0,63}$/.test(
+              message.payload.error.code ?? "",
+            )
+              ? message.payload.error.code!
+              : "adapter-error",
+            message: message.payload.error.message,
+            messageId: message.id,
+          });
         if (message.type === "run.cancelled" || message.type === "run.errored")
           error = true; // Drain already queued frames before closing so late transitions remain violations.
         deadline.arm(limits.terminationGraceMs);
@@ -378,15 +512,29 @@ async function executeConfigured(
         const mock = plan.interceptions.find(
           (m) => m.name === message.payload.name,
         );
-        if (!mock) throw new Error("No static interception response");
-        const command: ProtocolMessage = {
+        if (!mock && plan.unmockedTools !== "reject")
+          throw new Error("No static interception response");
+        const reply = {
           ...envelope(),
-          type: "tool.mock",
           runId,
           operationId: message.operationId,
           correlationId: message.id,
-          payload: { response: mock.response },
         };
+        const command: ProtocolMessage = mock
+          ? {
+              ...reply,
+              type: "tool.mock",
+              payload: { response: mock.response },
+            }
+          : {
+              ...reply,
+              type: "tool.reject",
+              payload: {
+                source: "causign",
+                reason:
+                  "Blocked by Causign: this tool has no mock and unmockedTools is reject",
+              },
+            };
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           timer = setTimeout(
@@ -439,7 +587,9 @@ async function executeConfigured(
         ...envelope(),
         type: "run.errored",
         runId,
-        payload: { error: { message: reason(e).slice(0, 512) } },
+        payload: {
+          error: { message: redactText(reason(e), secrets).slice(0, 512) },
+        },
       };
       collector.append(terminal, "runner", true);
       trace.terminal = {
@@ -470,25 +620,106 @@ async function executeConfigured(
     metrics,
     options.evaluatorRegistry ?? {},
   );
+  assertions.push(...unmockedViolation(trace));
   const result: ScenarioResult = {
     schemaVersion: "1",
     scenarioId: plan.scenarioId,
     planId: plan.id,
     runId,
     traceId: trace.id,
-    status: scenarioStatus(trace.terminal?.type, assertions, error),
+    status: violated(plan, assertions)
+      ? "FAIL"
+      : scenarioStatus(
+          trace.terminal?.type,
+          trace.terminal?.type === "run.failed"
+            ? withoutMissingOutput(plan, assertions)
+            : assertions,
+          error,
+        ),
     assertions,
-    diagnostics: structuredClone(trace.diagnostics),
+    diagnostics: [
+      ...structuredClone(trace.diagnostics),
+      ...unusedMocks(plan, trace),
+    ],
     executionDurationMs: metrics.executionLatencyMs,
   };
   try {
-    await options.onTrace?.(structuredClone(trace));
+    await options.onTrace?.(structuredClone(redactTrace(trace, secrets)));
   } catch (e) {
     result.status = "ERROR";
     result.diagnostics.push({
       kind: "artifact-error",
-      message: reason(e).slice(0, 512),
+      message: redactText(reason(e), secrets).slice(0, 512),
     });
   }
   return result;
+}
+/** A tool or approval claim that already failed on recorded evidence stays
+ * failed, whatever else went wrong: outage, crash, timeout. Otherwise provoking
+ * an error would hide a violation from anyone who retries or tolerates ERROR. */
+function violated(plan: RunPlan, assertions: AssertionResult[]): boolean {
+  const behavioral = new Set([
+    "contract:unmocked-tool",
+    ...plan.assertions
+      .filter((a) => /^(tool|approval)\./.test(a.type))
+      .map((a) => a.id),
+  ]);
+  return assertions.some((a) => a.status === "FAIL" && behavioral.has(a.id));
+}
+/** A run the agent failed has no final output to judge. That is part of the
+ * failure, not missing evidence, so it must not turn FAIL into ERROR. */
+function withoutMissingOutput(
+  plan: RunPlan,
+  assertions: AssertionResult[],
+): AssertionResult[] {
+  const output = new Set(
+    plan.assertions
+      .filter((a) => a.type.startsWith("output."))
+      .map((a) => a.id),
+  );
+  return assertions.filter(
+    (a) => !(a.status === "NOT_EVALUATED" && output.has(a.id)),
+  );
+}
+/** Attempting a tool the scenario neither mocked nor allowed breaks the
+ * contract, even if the agent handles the rejection and finishes normally. */
+function unmockedViolation(trace: Trace): AssertionResult[] {
+  const events = trace.events.map((event) => event.message);
+  const blocked = events.filter((message) => message.type === "tool.reject");
+  if (!blocked.length) return [];
+  const names = new Set<string>();
+  for (const command of blocked)
+    for (const message of events)
+      if (
+        message.type === "tool.requested" &&
+        message.id === command.correlationId
+      )
+        names.add(message.payload.name);
+  return [
+    {
+      id: "contract:unmocked-tool",
+      status: "FAIL",
+      expected: "no call to a tool without a mock",
+      observed: `blocked ${blocked.length} unmocked call(s): ${[...names].join(", ")}`,
+      reason:
+        'The tool did not run. Fix the mock name, add a mock, or set unmockedTools: "allow".',
+      evidence: blocked.map(messageEvidence),
+    },
+  ];
+}
+function unusedMocks(plan: RunPlan, trace: Trace): Diagnostic[] {
+  if (trace.completeness !== "complete") return [];
+  const used = new Set(
+    trace.events.flatMap(({ message }) =>
+      message.type === "tool.requested" && message.payload.intercepted
+        ? [message.payload.name]
+        : [],
+    ),
+  );
+  return plan.interceptions
+    .filter((mock) => !used.has(mock.name))
+    .map((mock) => ({
+      kind: "unused-mock",
+      message: `Mock "${mock.name}" never matched a tool call`,
+    }));
 }

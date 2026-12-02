@@ -21,6 +21,8 @@ type Operation = {
   name?: string;
   requestId?: string;
   intercepted?: boolean;
+  /** Declared as never going to execute: only a pre-execution rejection is valid. */
+  declined?: boolean;
   decision?: ToolProceed | ToolMockCommand | ToolReject | ApprovalResolve;
 };
 type Run = {
@@ -118,6 +120,7 @@ export class ProtocolSession {
     assertProtocol(!this.runs.has(message.runId), "Duplicate run ID");
     if (message.payload.interceptions.length)
       this.requireCapability("intercept.tools");
+    if (message.payload.interceptAll) this.requireCapability("intercept.all");
     if (message.payload.approvalDecisions.length)
       this.requireCapability("control.approvals");
     assertProtocol(
@@ -234,11 +237,19 @@ export class ProtocolSession {
     if (message.type === "tool.requested") {
       this.requireCapability("observe.toolRequests");
       assertProtocol(!op, "Duplicate operation ID");
-      const selected = run.start.payload.interceptions.some(
-        (mock) => mock.name === message.payload.name,
-      );
+      const selected =
+        run.start.payload.interceptAll === true ||
+        run.start.payload.interceptions.some(
+          (mock) => mock.name === message.payload.name,
+        );
+      // An intercept.all adapter may report a request it refuses to run (invalid
+      // arguments, unknown tool, local policy) without asking for a decision.
+      const declined =
+        selected &&
+        !message.payload.intercepted &&
+        this.capabilities.has("intercept.all");
       assertProtocol(
-        message.payload.intercepted === selected,
+        message.payload.intercepted === selected || declined,
         "Interception does not match run selection",
       );
       if (selected) this.requireCapability("intercept.tools");
@@ -247,7 +258,8 @@ export class ProtocolSession {
         state: "pending",
         name: message.payload.name,
         requestId: message.id,
-        intercepted: selected,
+        intercepted: selected && !declined,
+        declined,
       });
       return;
     }
@@ -281,9 +293,10 @@ export class ProtocolSession {
         "Missing promised request",
       );
       assertProtocol(
-        !run.start.payload.interceptions.some(
-          (mock) => mock.name === message.payload.name,
-        ),
+        run.start.payload.interceptAll !== true &&
+          !run.start.payload.interceptions.some(
+            (mock) => mock.name === message.payload.name,
+          ),
         "Selected operation has no intercepted request",
       );
       op = {
@@ -299,6 +312,10 @@ export class ProtocolSession {
       "Wrong family or terminal operation",
     );
     assertProtocol(op.name === message.payload.name, "Tool name changed");
+    assertProtocol(
+      !op.declined || message.type === "tool.rejected",
+      "A declined selected request can only be rejected",
+    );
     const decision = op.decision;
     if (message.type === "tool.started") {
       assertProtocol(op.state === "pending", "Tool already started");

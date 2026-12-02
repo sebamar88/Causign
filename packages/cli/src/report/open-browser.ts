@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { systemExecutable } from "@causign/protocol";
 export async function openBrowser(
   url: string,
   platform: string = process.platform,
@@ -6,12 +7,14 @@ export async function openBrowser(
 ): Promise<void> {
   const command =
     platform === "win32"
-      ? "rundll32.exe"
+      ? systemExecutable("rundll32.exe")
       : platform === "darwin"
         ? "open"
         : "xdg-open";
   const args =
-    platform === "win32" ? ["url.dll,FileProtocolHandler", url] : [url];
+    platform === "win32"
+      ? [`${systemExecutable("url.dll")},FileProtocolHandler`, url]
+      : [url];
   await new Promise<void>((resolve, reject) => {
     const child = launch(command, args, {
       shell: false,

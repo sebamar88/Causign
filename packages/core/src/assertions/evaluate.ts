@@ -4,7 +4,7 @@ import type {
   AssertionDefinition,
   AssertionResult,
 } from "@causign/protocol";
-import { matchesTool } from "./tools.js";
+import { evaluateTool } from "./tools.js";
 import { matchesApproval } from "./approvals.js";
 import {
   finalOutput,
@@ -30,6 +30,7 @@ const requirements: Record<AssertionDefinition["type"], string[]> = {
   "tool.completed": ["observe.toolResults"],
   "tool.mocked": ["observe.toolResults", "intercept.tools"],
   "tool.blocked": ["observe.toolRejections"],
+  "tool.sequence": ["observe.toolRequests"],
   "approval.requested": ["observe.approvals"],
   "approval.granted": ["observe.approvals"],
   "approval.rejected": ["observe.approvals"],
@@ -122,31 +123,44 @@ export async function evaluateAssertions(
           result.evidence.push(verdict.evidence);
         }
       } else {
-        const matches = trace.events.filter(
-          (event) =>
-            event.source !== "runner" &&
-            "runId" in event.message &&
-            event.message.runId === trace.runId &&
-            (assertion.type.startsWith("tool.")
-              ? matchesTool(assertion, event.message)
-              : matchesApproval(assertion, event.message)),
-        );
-        if (matches.length) {
-          result.status = assertion.negated ? "FAIL" : "PASS";
-          result.observed = `${matches.length} matching observation(s)`;
-          result.reason = "Recorded matching lifecycle evidence.";
-          result.evidence = matches.map((event) =>
-            messageEvidence(event.message),
+        const events = trace.events
+          .filter(
+            (event) =>
+              event.source !== "runner" &&
+              "runId" in event.message &&
+              event.message.runId === trace.runId,
+          )
+          .map((event) => event.message);
+        const complete = trace.completeness === "complete";
+        let verdict;
+        if (assertion.type.startsWith("tool."))
+          verdict = evaluateTool(
+            assertion as Parameters<typeof evaluateTool>[0],
+            events,
+            complete,
           );
-        } else if (trace.completeness === "complete") {
-          result.status = assertion.negated ? "PASS" : "FAIL";
-          result.reason =
-            "No matching fact in a complete trace with required coverage.";
+        else {
+          const matches = events.filter((m) => matchesApproval(assertion, m));
+          verdict = {
+            holds: matches.length ? true : complete ? false : undefined,
+            matches,
+            reason: matches.length
+              ? "Recorded matching lifecycle evidence."
+              : complete
+                ? "No matching fact in a complete trace with required coverage."
+                : "Absence in an incomplete trace does not prove a claim.",
+          };
+        }
+        if (verdict.holds !== undefined)
+          result.status = verdict.holds !== assertion.negated ? "PASS" : "FAIL";
+        result.reason = verdict.reason;
+        result.evidence = verdict.matches.map(messageEvidence);
+        if (verdict.matches.length)
+          result.observed = `${verdict.matches.length} matching observation(s)`;
+        else if (verdict.holds !== undefined) {
           const terminal = terminalMessage(trace);
           result.evidence = terminal ? [messageEvidence(terminal)] : [];
-        } else
-          result.reason =
-            "Absence in an incomplete trace does not prove a claim.";
+        }
       }
     } catch (error) {
       result.status = "ERROR";

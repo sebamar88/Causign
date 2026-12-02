@@ -14,6 +14,7 @@ import plugin, {
   translateClaudeResult,
   buildClaudeLaunch,
 } from "../src/index.js";
+import { neutral } from "../../../tests/neutral.js";
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
@@ -275,7 +276,7 @@ it.each(["cancel", "timeout"])(
       agent: "agent",
       input: `stall:${marker}`,
       mocks: [],
-      assertions: [],
+      assertions: [neutral],
       requirements: [],
       timeoutMs: mode === "timeout" ? 1000 : 5000,
     };

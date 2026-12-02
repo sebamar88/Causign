@@ -1,5 +1,5 @@
 import type { ToolSet } from "ai";
-import { validateJsonValue } from "@causign/protocol";
+import type { JsonValue } from "@causign/protocol";
 import type { AgentContext } from "@causign/sdk";
 export function validateTools(tools: ToolSet): void {
   for (const [name, tool] of Object.entries(tools)) {
@@ -14,14 +14,19 @@ export function validateTools(tools: ToolSet): void {
       );
   }
 }
-export function wrapTools(tools: ToolSet, context: AgentContext): ToolSet {
+export function wrapTools(
+  tools: ToolSet,
+  context: AgentContext,
+  onExecute: (toolCallId: string, name: string) => void = () => {},
+): ToolSet {
   return Object.fromEntries(
     Object.entries(tools).map(([name, tool]) => [
       name,
       {
         ...tool,
-        execute: async (input: unknown, options: any) =>
-          context.callTool(name, validateJsonValue(input), async () => {
+        execute: async (input: unknown, options: any) => {
+          onExecute(options?.toolCallId, name);
+          return context.callTool(name, input as JsonValue, async () => {
             context.signal.throwIfAborted();
             const output = await tool.execute!(input, options);
             if (
@@ -30,8 +35,10 @@ export function wrapTools(tools: ToolSet, context: AgentContext): ToolSet {
               Symbol.asyncIterator in output
             )
               throw new Error("Unsupported async iterable tool result");
-            return validateJsonValue(output);
-          }),
+            // Values pass through unchanged; the bridge records a JSON copy.
+            return output as JsonValue;
+          });
+        },
       },
     ]),
   );

@@ -1,0 +1,18 @@
+{
+ "qwen3.5:9b": {
+  "requests": 451,
+  "tally": {
+   "same": 451
+  },
+  "callDifferences": 0,
+  "rows": []
+ },
+ "mimo-v2.6:latest": {
+  "requests": 364,
+  "tally": {
+   "same": 364
+  },
+  "callDifferences": 0,
+  "rows": []
+ }
+}

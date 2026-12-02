@@ -2,7 +2,13 @@ import { it, expect } from "vitest";
 import { EventEmitter } from "node:events";
 import { openBrowser } from "../../src/report/open-browser.js";
 it.each([
-  ["win32", "rundll32.exe"],
+  // On a Windows host this must be the System32 copy, never a bare name.
+  [
+    "win32",
+    process.platform === "win32"
+      ? [process.env.SystemRoot, "System32", "rundll32.exe"].join("\\")
+      : "rundll32.exe",
+  ],
   ["darwin", "open"],
   ["linux", "xdg-open"],
 ])("launches %s using literal arguments", async (platform, command) => {

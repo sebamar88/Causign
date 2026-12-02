@@ -5,6 +5,7 @@ import type {
   ProtocolMessage,
   Diagnostic,
 } from "@causign/protocol";
+import { redactText } from "./redact.js";
 export class TraceCollector {
   readonly trace: Trace;
   private bytes = 0;
@@ -18,6 +19,7 @@ export class TraceCollector {
     runId: string,
     private limit: number,
     private messageLimit: number,
+    private secrets: readonly string[] = [],
   ) {
     this.trace = {
       schemaVersion: "1",
@@ -54,11 +56,18 @@ export class TraceCollector {
   }
   diagnostic(diagnostic: Diagnostic) {
     if (this.trace.diagnostics.length >= 3) return;
-    const raw = diagnostic.rawFrame;
+    // Redact before shortening, or a cut secret would no longer be recognized.
+    const clean = (value: string) =>
+      redactText(value, this.secrets, diagnostic.truncated);
+    const raw =
+      diagnostic.rawFrame !== undefined
+        ? clean(diagnostic.rawFrame)
+        : undefined;
     const preview = raw !== undefined ? diagnosticPreview(raw) : undefined;
-    const message = diagnosticPreview(diagnostic.message);
+    const full = clean(diagnostic.message);
+    const message = diagnosticPreview(full);
     const retained: Diagnostic = {
-      kind: diagnostic.kind.slice(0, 64),
+      kind: redactText(diagnostic.kind, this.secrets).slice(0, 64),
       message,
       ...(diagnostic.receiveSequence !== undefined
         ? { receiveSequence: diagnostic.receiveSequence }
@@ -72,7 +81,7 @@ export class TraceCollector {
       ...(preview !== undefined ? { rawFrame: preview } : {}),
       truncated: Boolean(
         diagnostic.truncated ||
-        message !== diagnostic.message ||
+        message !== full ||
         (preview !== undefined && preview !== raw),
       ),
     };
