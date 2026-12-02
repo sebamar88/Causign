@@ -1,8 +1,13 @@
 {
   "name": "@causign/cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "CLI for agent testing, discovery and local failure reports",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebamar88/Causign.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "causign": "./dist/bin.js"

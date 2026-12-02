@@ -1,8 +1,13 @@
 {
   "name": "@causign/adapter-vercel",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Causign adapter for the Vercel AI SDK",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebamar88/Causign.git",
+    "directory": "packages/adapter-vercel"
+  },
   "type": "module",
   "exports": {
     ".": {

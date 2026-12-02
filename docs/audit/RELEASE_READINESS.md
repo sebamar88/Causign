@@ -1,6 +1,8 @@
 # Developer preview release readiness (v0.2.0)
 
-Date: 2026-12-02. The preview was merged to `main` in pull request 10 (`4c3d9ad`). The version bump to `0.2.0` is proposed in the pull request that follows. **Nothing has been published**; npm still serves `0.1.1`.
+> **Update, 2026-12-02:** `0.2.0` was published; all eight packages were verified on npm and the starter passed from a clean install on Windows. The text below is the assessment made before publication. Commit identifiers were updated after the history was rewritten to remove an attribution line; file contents did not change.
+
+Date: 2026-12-02. The preview was merged to `main` in pull request 10 (`4766406`). The version bump to `0.2.0` is proposed in the pull request that follows. **Nothing has been published**; npm still serves `0.1.1`.
 
 ## Decision
 
@@ -84,7 +86,7 @@ Windows 11 build 10.0.26300, x64, Node 26.13.1, pnpm 11.25.0.
 
 ### Platforms
 
-GitHub CI on `7aebd66` (pull request 10), Node 24.21.0:
+GitHub CI on `80c398b` (pull request 10), Node 24.21.0:
 
 | Platform                       | Result                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -96,7 +98,7 @@ GitHub CI on `7aebd66` (pull request 10), Node 24.21.0:
 | Windows 11 x64, Node 26, local | Pass                                                                                        |
 | Node 22, the declared minimum  | **Not tested anywhere**                                                                     |
 
-The first CI run failed for two reasons outside the product code: a test limit of 5 seconds too short for tests that start processes, and a newer `ubuntu-latest` image without Python 3.12.10. Both were fixed in `7aebd66`.
+The first CI run failed for two reasons outside the product code: a test limit of 5 seconds too short for tests that start processes, and a newer `ubuntu-latest` image without Python 3.12.10. Both were fixed in `80c398b`.
 
 Add Node 22 to CI or raise the minimum.
 

@@ -5,20 +5,20 @@
 In a new directory, no project installation is needed for the starter:
 
 ```sh
-npx --yes @causign/cli@0.2.0 init
-npx --yes @causign/cli@0.2.0 inspect
-npx --yes @causign/cli@0.2.0 run
+npx --yes @causign/cli@0.2.1 init
+npx --yes @causign/cli@0.2.1 inspect
+npx --yes @causign/cli@0.2.1 run
 ```
 
 Equivalent pnpm commands:
 
 ```sh
-pnpm dlx @causign/cli@0.2.0 init
-pnpm dlx @causign/cli@0.2.0 inspect
-pnpm dlx @causign/cli@0.2.0 run
+pnpm dlx @causign/cli@0.2.1 init
+pnpm dlx @causign/cli@0.2.1 inspect
+pnpm dlx @causign/cli@0.2.1 run
 ```
 
-Or use `pnpx @causign/cli@0.2.0 init`, replacing `init`
+Or use `pnpx @causign/cli@0.2.1 init`, replacing `init`
 with `inspect` or `run` as needed. Pinning the version makes the intended CLI
 release explicit. Downloads are cached by the executor; these commands do not
 add the CLI to project dependencies. pnpm may update its release-age exceptions
@@ -37,7 +37,7 @@ Use Node 22+ and a new project directory:
 
 ```sh
 pnpm init
-pnpm add -D @causign/cli@0.2.0 @causign/sdk@0.2.0
+pnpm add -D @causign/cli@0.2.1 @causign/sdk@0.2.1
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run
@@ -152,18 +152,18 @@ Copy the archives to your consumer root and merge these settings into its
 
 ```yaml
 overrides:
-  "@causign/protocol": file:./causign-protocol-0.2.0.tgz
-  "@causign/core": file:./causign-core-0.2.0.tgz
-  "@causign/sdk": file:./causign-sdk-0.2.0.tgz
-  "@causign/cli": file:./causign-cli-0.2.0.tgz
-  "@causign/runtime": file:./causign-runtime-0.2.0.tgz
-  "@causign/adapter-vercel": file:./causign-adapter-vercel-0.2.0.tgz
-  "@causign/adapter-claude-code": file:./causign-adapter-claude-code-0.2.0.tgz
-  "@causign/adapter-codex": file:./causign-adapter-codex-0.2.0.tgz
+  "@causign/protocol": file:./causign-protocol-0.2.1.tgz
+  "@causign/core": file:./causign-core-0.2.1.tgz
+  "@causign/sdk": file:./causign-sdk-0.2.1.tgz
+  "@causign/cli": file:./causign-cli-0.2.1.tgz
+  "@causign/runtime": file:./causign-runtime-0.2.1.tgz
+  "@causign/adapter-vercel": file:./causign-adapter-vercel-0.2.1.tgz
+  "@causign/adapter-claude-code": file:./causign-adapter-claude-code-0.2.1.tgz
+  "@causign/adapter-codex": file:./causign-adapter-codex-0.2.1.tgz
 ```
 
 ```sh
-pnpm add -D ./causign-sdk-0.2.0.tgz ./causign-cli-0.2.0.tgz ./causign-adapter-vercel-0.2.0.tgz ai@7.0.127
+pnpm add -D ./causign-sdk-0.2.1.tgz ./causign-cli-0.2.1.tgz ./causign-adapter-vercel-0.2.1.tgz ai@7.0.127
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run

@@ -1,6 +1,6 @@
 # Causign 0.2.0 release preparation
 
-Status: **release candidate.** The manifests read `0.2.0`. Publication is a manual, approved run of the publish workflow from `main`.
+Status: **published on npm on 2026-12-02.**
 
 **Causign: Behavioral Contract Testing for AI Agents.** Verify what agents do, not just what they say.
 

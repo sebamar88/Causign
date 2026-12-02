@@ -1,17 +1,31 @@
 # npm publishing
 
-The `Publish npm packages` Action runs only when started by hand: Actions > Publish npm packages > Run workflow, selecting `main` and typing `publish` in the confirmation field. A push or merge never publishes.
+The `Publish npm packages` Action runs only when started by hand: Actions > Publish npm packages > Run workflow, selecting `main` and typing `publish` in the confirmation field. A push or merge never publishes. The job uses the `prd` environment, restricted to `main` and requiring a reviewer's approval. GitHub creates a missing environment without any protection, so check these rules if it is ever recreated.
 
-The job uses the `prd` environment, restricted to `main` and requiring a reviewer's approval. Keep `NPM_TOKEN` there only; a repository secret of the same name is readable by any workflow. GitHub creates a missing environment without any protection, so check these rules if the environment is ever recreated.
+## Trusted publishing
 
-Change the version in each package you intend to release. Keep other packages unchanged. Merge the change into main, then start the workflow; it installs frozen dependencies, verifies generated contracts, lints, builds/tests, and runs clean-consumer packed acceptance before publishing.
+No npm token is stored. npm verifies the identity GitHub issues to the workflow (`id-token: write`). Each of the eight packages needs this setting on npmjs.com, under the package's Settings > Trusted Publisher > GitHub Actions:
 
-The publisher compares every public package's exact version with the npm registry. Existing versions are skipped; missing versions are packed with pnpm and published with npm in workspace dependency order. This preserves pnpm's workspace dependency replacement in the tarballs. A registry error stops the job rather than treating the package as unpublished.
+| Field                | Value                 |
+| -------------------- | --------------------- |
+| Organization or user | `sebamar88`           |
+| Repository           | `Causign`             |
+| Workflow filename    | `publish.yml`         |
+| Environment name     | `prd`                 |
+| Allowed actions      | include `npm publish` |
 
-Configure the `prd` environment secret `NPM_TOKEN` with permission to publish all eight packages directly. A stage-only token is insufficient for this workflow. The token is provided only to the final publication step, never to PR runs. GitHub creates npm's authentication configuration through setup-node. Do not commit credentials.
+Fields are case sensitive and npm does not check them when saved; a mismatch appears as `ENEEDAUTH` while publishing. Without `npm publish` ticked only staged publishing is allowed and the script fails. npm documents that a new configuration expires unless it publishes successfully within two days, so create it when a release is ready. A package must already exist on npm; a new package needs its first publication by other means.
 
-Publications are serialized and never cancelled midway by a newer run. If a package fails to publish, packages published earlier remain available. Resolve authentication, approval/staging conflicts, or registry errors and rerun the workflow; completed versions are skipped. The workflow never deletes versions or approves staged packages automatically.
+Once a publication has worked, set each package's Publishing access to require two-factor authentication and disallow tokens, delete any `NPM_TOKEN` secret and revoke the npm tokens.
 
-Use `node scripts/publish-packages.mjs --dry-run` to inspect pending packages without publishing. No npm credentials are needed for public registry checks. Network/registry failures are reported explicitly.
+Each `package.json` must name this repository in `repository`. The pinned Node 24.21.0 ships npm 11.19.0; trusted publishing needs 11.5.1 or later.
 
-The publication workflow performs acceptance on Linux. The separate existing CI workflow continues to cover Windows, Linux x64/ARM64, and macOS ARM64; its complete matrix is not a dependency of the publication job.
+## Releasing
+
+Give all eight packages the same new version, including the version strings adapters announce (a test checks this). Merge into `main`, wait for CI, then start the workflow. It installs frozen dependencies, verifies generated contracts, lints, builds, tests and runs clean-consumer packed acceptance before publishing.
+
+The publisher compares every public package's exact version with the npm registry. Existing versions are skipped; missing versions are packed with pnpm and published with npm in workspace dependency order, which keeps pnpm's workspace dependency replacement. A registry error stops the job. If a package fails to publish, earlier ones remain available; fix the cause and run the workflow again. The workflow never deletes versions.
+
+Use `node scripts/publish-packages.mjs --dry-run` to list pending packages without publishing.
+
+The publication workflow verifies on Linux only. The CI workflow covers Windows, Linux x64 and ARM64, and macOS ARM64, and is not a dependency of the publication job: check it is green first.
