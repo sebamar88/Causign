@@ -49,15 +49,18 @@ The [actual workflow](../.github/workflows/ci.yml) covers:
 
 | Runner             | Architecture |
 | ------------------ | ------------ |
-| `ubuntu-latest`    | x64          |
+| `ubuntu-24.04`     | x64          |
 | `windows-latest`   | x64          |
 | `macos-15`         | ARM64        |
 | `ubuntu-24.04-arm` | ARM64        |
 
+A separate job runs the Vercel adapter and acceptance tests against the floor
+and the newest release of the supported `ai` range.
+
 Each job verifies Node architecture and runs frozen install, generated contracts,
 lint, typecheck, build, coverage and packed acceptance, with separate artifacts.
 
-Packed acceptance builds five tarballs and a fresh consumer. It resolves a
+Packed acceptance builds eight tarballs and a fresh consumer. It resolves a
 lockfile and fetches dependencies online, then installs offline with the frozen
 lockfile. Seven installed-CLI scenarios cover five domains, Python and deterministic
 Vercel integration. No publication occurs. Green jobs verify that commit on

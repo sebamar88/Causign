@@ -1,26 +1,26 @@
 # Developer preview release readiness (v0.2.0)
 
-Date: 2026-12-02. Base commit `230e249`. Everything described here is in the working tree. **Nothing is committed, pushed, published or version-bumped**; all eight manifests still read `0.1.1`.
+Date: 2026-12-02. The preview was merged to `main` in pull request 10 (`4c3d9ad`). The version bump to `0.2.0` is proposed in the pull request that follows. **Nothing has been published**; npm still serves `0.1.1`.
 
 ## Decision
 
-| Question                                             | Decision                                                  |
-| ---------------------------------------------------- | --------------------------------------------------------- |
-| Commit on a branch and open a pull request to run CI | **GO**, with the owner's authorization                    |
-| Publish `0.2.0` to npm today                         | **NO-GO**: see blockers                                   |
-| Claim compatibility with a hosted model provider     | **NO-GO**: none has been exercised                        |
-| Claim production readiness                           | **NO-GO**: this is a developer preview with open findings |
-
-The acceptance criteria of the preview are met on Windows. What is missing is evidence from other platforms and the owner's release actions.
+| Question                                         | Decision                                                  |
+| ------------------------------------------------ | --------------------------------------------------------- |
+| Publish `0.2.0` once the blockers below are met  | **GO**, by approved manual run                            |
+| Claim compatibility with a hosted model provider | **NO-GO**: none has been exercised                        |
+| Claim production readiness                       | **NO-GO**: this is a developer preview with open findings |
 
 ## Blockers before publishing
 
-1. The changes are not committed or reviewed by the owner.
-2. CI has not run on them. Linux, macOS, ARM and Node 24 are untested.
-3. Version bump to `0.2.0` needs approval. It must include the version strings in `vercelBridgeOptions` and the SDK bridge default, and the `0.1.0` install commands and "published" statements in `README.md` and `docs/getting-started.md`.
-4. The `npm-publish` environment with required reviewers does not exist yet; `NPM_TOKEN` has to move into it.
-5. Owner decision: whether to publish a security advisory for `0.1.x` (secrets written to artifacts; rejected tool requests unrecorded, so forbidding assertions could pass falsely).
-6. Owner acceptance of the classification choices below.
+1. Merge the version bump.
+2. CI on `main` passes for that merge.
+3. The owner starts the publish workflow and approves the `prd` environment, which is restricted to `main`.
+
+Open owner decisions that do not block the run:
+
+- A security advisory for `0.1.x` (secrets written to artifacts; rejected tool requests unrecorded, so forbidding assertions could pass falsely). The details became public when this repository received the audit documents, which favours publishing the advisory and the release soon.
+- Deleting the repository-level `NPM_TOKEN` secret, after a publication with the environment secret has worked.
+- Acceptance of the classification choices below.
 
 ### Classification choices to accept or change
 
@@ -84,16 +84,21 @@ Windows 11 build 10.0.26300, x64, Node 26.13.1, pnpm 11.25.0.
 
 ### Platforms
 
-| Platform                      | Tested | Configured in CI   |
-| ----------------------------- | ------ | ------------------ |
-| Windows x64, Node 26          | Yes    | No (CI uses 24)    |
-| Windows x64, Node 24          | No     | Yes                |
-| Linux x64 and ARM64, Node 24  | No     | Yes                |
-| macOS ARM64, Node 24          | No     | Yes                |
-| AI SDK floor and range, Linux | No     | Yes (`ai-sdk` job) |
-| Node 22, the declared minimum | No     | No                 |
+GitHub CI on `7aebd66` (pull request 10), Node 24.21.0:
 
-Node 22 is declared in `engines` and tested nowhere. Add it to CI or raise the minimum.
+| Platform                       | Result                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| Linux x64 (Ubuntu 24.04)       | Pass                                                                                        |
+| Linux ARM64 (Ubuntu 24.04)     | Pass                                                                                        |
+| Windows x64                    | Pass                                                                                        |
+| macOS ARM64                    | Pass in one run. The duplicate run was cancelled because no hosted runner picked up the job |
+| AI SDK floor and range, Linux  | Pass                                                                                        |
+| Windows 11 x64, Node 26, local | Pass                                                                                        |
+| Node 22, the declared minimum  | **Not tested anywhere**                                                                     |
+
+The first CI run failed for two reasons outside the product code: a test limit of 5 seconds too short for tests that start processes, and a newer `ubuntu-latest` image without Python 3.12.10. Both were fixed in `7aebd66`.
+
+Add Node 22 to CI or raise the minimum.
 
 ### AI SDK compatibility
 
@@ -142,7 +147,7 @@ Trust boundaries: [results and security](../results-and-security.md#boundaries).
 
 ## What to do next, in order
 
-1. Review the diff and authorize a branch commit. Do not add `.claude/`. Decide whether the 1.7 MB evidence bundle belongs in git or in a release asset.
-2. Open a pull request and let CI run. Fix what other platforms show.
-3. Decide on Node 22, the advisory and the classification choices.
-4. Authorize the version bump, create the `npm-publish` environment, publish by manual dispatch.
+1. Merge the version bump and wait for CI on `main`.
+2. Start the publish workflow from `main`, type `publish`, approve the environment.
+3. Install `@causign/cli@0.2.0` from npm in a new folder and run the quickstart.
+4. Decide on the advisory, Node 22 and the repository secret.

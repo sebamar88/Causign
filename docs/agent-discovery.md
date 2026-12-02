@@ -5,9 +5,8 @@ Discovery answers **what definitions are present**. An execution adapter answers
 separate checks: finding an agent does not prove that it is executable,
 authenticated or compatible with a security assertion.
 
-This feature is implemented on the development branch. It is **not included in
-the published CLI 0.1.0**. Until a new release, build the repository and invoke its
-CLI with an absolute path:
+This feature is a preview. It is not in the 0.1.0 CLI. To run it from a
+repository checkout, build and invoke the CLI with an absolute path:
 
 ```sh
 pnpm install --frozen-lockfile

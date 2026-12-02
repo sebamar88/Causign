@@ -1,6 +1,6 @@
 # Local reports
 
-Development preview: this feature is available in the repository build, not in the published npm `0.1.0` CLI. Temporary executors such as npx and pnpm dlx work with a packed build or a future version containing the feature; invoking `@causign/cli@0.1.0 report` will not work.
+The report viewer is not in the `0.1.0` CLI.
 
 The local report viewer makes failures easier to investigate. Choose an execution, filter scenarios, compare expected and observed values, and open the trace event supporting an assertion. It reads completed artifacts and does not run agents from the browser.
 

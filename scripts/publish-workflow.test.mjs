@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 /** Keys directly under the top-level `on:` mapping. Blank lines and comments do
@@ -29,6 +29,32 @@ describe("publish workflow safeguards", () => {
     const workflow = await readFile(".github/workflows/publish.yml", "utf8");
     expect(triggers(workflow)).toEqual(["workflow_dispatch"]);
     expect(workflow).toContain("inputs.confirm == 'publish'");
-    expect(workflow).toContain("environment: npm-publish");
+    expect(workflow).toContain("environment: prd");
+  });
+});
+
+// The packages are released together, and adapters announce their version.
+describe("lockstep versions", () => {
+  it("gives every package and every announced version the same number", async () => {
+    const found = new Map();
+    for (const dir of await readdir("packages")) {
+      const manifest = `packages/${dir}/package.json`;
+      found.set(manifest, JSON.parse(await readFile(manifest, "utf8")).version);
+    }
+    for (const file of [
+      "packages/sdk/src/bridge.ts",
+      "packages/adapter-vercel/src/index.ts",
+      "packages/adapter-claude-code/src/bin.ts",
+    ]) {
+      const text = await readFile(file, "utf8");
+      const announced = [
+        ...text.matchAll(/version(?::| \?\?) "(\d+\.\d+\.\d+)"/g),
+      ];
+      expect(announced.length, file).toBeGreaterThan(0);
+      for (const [, version] of announced) found.set(file, version);
+    }
+    expect(Object.fromEntries(found)).toEqual(
+      Object.fromEntries([...found.keys()].map((key) => [key, "0.2.0"])),
+    );
   });
 });

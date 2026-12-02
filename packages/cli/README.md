@@ -1,26 +1,25 @@
 # Causign CLI
 
-The development build includes a [local report viewer](../../docs/local-reports.md):
+The CLI includes a [local report viewer](../../docs/local-reports.md):
 `causign report [--output-dir path] [--port number] [--no-open]` opens completed
 reports; `causign run --open` opens the report after execution. The server stays
 in the foreground until Ctrl+C, and `run --open` preserves the suite exit code.
-Plain `run` remains suitable for CI. The viewer is not in published npm 0.1.0.
+Plain `run` remains suitable for CI.
 
-Development branch adds `discover --path <root> [--discoverer <id>]
+It also provides `discover --path <root> [--discoverer <id>]
 [--plugins <manifest.json>] [--json]` and explicit configured-service discovery.
-See [agent discovery](../../docs/agent-discovery.md). This command is not included
-in published 0.1.0. Discovery finds candidates; execution requires explicit
+See [agent discovery](../../docs/agent-discovery.md). Discovery finds candidates; execution requires explicit
 adapter selection and scenario capability negotiation.
 
 Run the published CLI without adding it to dependencies:
 
 ```sh
-npx --yes @causign/cli@0.1.0 init
-npx --yes @causign/cli@0.1.0 run
+npx --yes @causign/cli@0.2.0 init
+npx --yes @causign/cli@0.2.0 run
 ```
 
-Also supported: `pnpm dlx @causign/cli@0.1.0 init`
-and `pnpx @causign/cli@0.1.0 init`. Replace `init` with
+Also supported: `pnpm dlx @causign/cli@0.2.0 init`
+and `pnpx @causign/cli@0.2.0 init`. Replace `init` with
 `inspect` or `run` as needed. Scenarios importing SDK/application packages need
 those dependencies installed locally, even when CLI execution is temporary.
 
