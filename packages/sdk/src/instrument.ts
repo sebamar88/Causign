@@ -5,13 +5,21 @@ import type {
   ModelCompleted,
   Usage,
 } from "@causign/protocol";
+/** An approval for one tool call, as returned by requestToolApproval. */
+export interface ToolApproval {
+  readonly decision: "grant" | "reject";
+}
 /** Context belongs to one run. Cooperative handlers must honor signal. */
 export interface AgentContext {
   readonly signal: AbortSignal;
+  /** With `approval`, records that this call used it. The SDK never blocks a
+   * call because of its approval; an approval this run did not issue ends the
+   * run as ERROR. */
   callTool(
     name: string,
     input: JsonValue,
     execute: () => Promise<JsonValue>,
+    options?: { approval?: ToolApproval },
   ): Promise<JsonValue>;
   rejectTool(
     name: string,
@@ -29,6 +37,9 @@ export interface AgentContext {
    * so that no assertion is decided from incomplete evidence. */
   unobservable(reason: string): never;
   requestApproval(input: JsonValue): Promise<"grant" | "reject">;
+  /** Asks to approve calling tool `name` with `input`. Pass the result to
+   * callTool. Returned for a rejection too. */
+  requestToolApproval(name: string, input: JsonValue): Promise<ToolApproval>;
   message(payload: MessageCreated["payload"]): void;
   modelStarted(payload: ModelStarted["payload"]): string;
   modelCompleted(operationId: string, payload: ModelCompleted["payload"]): void;

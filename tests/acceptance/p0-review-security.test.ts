@@ -66,6 +66,7 @@ describe("SEC-01 review findings", () => {
           "intercept.tools",
           "intercept.all",
           "observe.approvals",
+          "observe.approvalBinding",
           "control.cancel",
           "control.approvals",
         ],

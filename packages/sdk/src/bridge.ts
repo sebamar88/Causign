@@ -9,7 +9,7 @@ import {
   type JsonValue,
   type Usage,
 } from "@causign/protocol";
-import type { AgentContext } from "./instrument.js";
+import type { AgentContext, ToolApproval } from "./instrument.js";
 import { isInfrastructureError } from "./failures.js";
 export interface BridgeOptions {
   input?: Readable;
@@ -87,6 +87,7 @@ const capabilities = [
   "intercept.tools",
   "intercept.all",
   "observe.approvals",
+  "observe.approvalBinding",
   "control.cancel",
 ];
 export async function serveAgent(
@@ -146,7 +147,8 @@ export async function serveAgent(
     ...(tools ? ["declare.tools", ...tools.map((name) => `tool:${name}`)] : []),
     ...capabilities.filter(
       (cap) =>
-        options.observeApprovals !== false || cap !== "observe.approvals",
+        options.observeApprovals !== false ||
+        (cap !== "observe.approvals" && cap !== "observe.approvalBinding"),
     ),
     ...(options.controlApprovals === false || options.observeApprovals === false
       ? []
@@ -365,6 +367,35 @@ export async function serveAgent(
       });
       throw new Interrupted(reason);
     };
+    // The approvals this run issued, to the operationId that recorded each.
+    const approvals = new WeakMap<ToolApproval, string>();
+    const approve = async (input: JsonValue, payload: () => unknown) => {
+      const op = `operation:${++operations}`;
+      announce("approval.requested", payload, op);
+      let decision: "grant" | "reject";
+      if (
+        options.controlApprovals !== false &&
+        message.payload.approvalDecisions.length
+      ) {
+        const command = await wait(op);
+        if (command.type !== "approval.resolve")
+          throw new Error("Invalid approval decision");
+        decision = command.payload.decision;
+      } else if (options.approval) {
+        decision = await options.approval(input, run.abort.signal);
+      } else {
+        terminal(message.runId, "run.errored", {
+          error: {
+            message:
+              "Approval requires configured decision or approval handler",
+          },
+        });
+        throw new Interrupted("Unresolved approval");
+      }
+      active();
+      event("approval.completed", { decision }, op);
+      return { op, decision };
+    };
     const context: AgentContext = {
       signal: run.abort.signal,
       diagnostic,
@@ -403,8 +434,19 @@ export async function serveAgent(
         });
         throw new Interrupted(reason);
       },
-      async callTool(name, input, execute) {
+      async callTool(name, input, execute, call) {
         active();
+        const approval = call?.approval;
+        const link =
+          approval === undefined ? undefined : approvals.get(approval);
+        if (approval !== undefined && !link) {
+          const reason =
+            "callTool received an approval that requestToolApproval did not return in this run";
+          terminal(message.runId, "run.errored", {
+            error: { message: reason, code: "unobservable" },
+          });
+          throw new Interrupted(reason);
+        }
         const op = `operation:${++operations}`;
         const selected =
           message.payload.interceptAll === true ||
@@ -412,7 +454,12 @@ export async function serveAgent(
         // Intent is recorded for every input, including ones that are not JSON.
         announce(
           "tool.requested",
-          () => ({ name, input: record(input), intercepted: selected }),
+          () => ({
+            name,
+            input: record(input),
+            intercepted: selected,
+            ...(link ? { metadata: { "causign.approval": link } } : {}),
+          }),
           op,
         );
         if (selected) {
@@ -472,31 +519,19 @@ export async function serveAgent(
         if (options.observeApprovals === false)
           throw new Error("Approval observation is disabled by this adapter");
         recordable(() => validateJsonValue(input));
-        const op = `operation:${++operations}`;
-        announce("approval.requested", () => ({ input }), op);
-        let decision: "grant" | "reject";
-        if (
-          options.controlApprovals !== false &&
-          message.payload.approvalDecisions.length
-        ) {
-          const command = await wait(op);
-          if (command.type !== "approval.resolve")
-            throw new Error("Invalid approval decision");
-          decision = command.payload.decision;
-        } else if (options.approval) {
-          decision = await options.approval(input, run.abort.signal);
-        } else {
-          terminal(message.runId, "run.errored", {
-            error: {
-              message:
-                "Approval requires configured decision or approval handler",
-            },
-          });
-          throw new Interrupted("Unresolved approval");
-        }
+        return (await approve(input, () => ({ input }))).decision;
+      },
+      async requestToolApproval(name, input) {
         active();
-        event("approval.completed", { decision }, op);
-        return decision;
+        if (options.observeApprovals === false)
+          throw new Error("Approval observation is disabled by this adapter");
+        const { op, decision } = await approve(input, () => ({
+          input: record(input),
+          metadata: { "causign.tool": name },
+        }));
+        const approval = Object.freeze({ decision });
+        approvals.set(approval, op);
+        return approval;
       },
       message(payload) {
         needs("observe.messages");

@@ -6,7 +6,7 @@ const [mode] = process.argv.slice(2);
 const args = { amount: 5 };
 const unrecorded = { "causign.unrecorded": "too large" };
 let n = 0;
-const send = (type, payload, extra = {}) =>
+const send = (type, payload, extra = {}, done) =>
   process.stdout.write(
     JSON.stringify({
       protocol: "causign/1",
@@ -16,6 +16,7 @@ const send = (type, payload, extra = {}) =>
       payload,
       ...extra,
     }) + "\n",
+    done,
   );
 const waiting = new Map();
 const decision = (operationId) =>
@@ -35,13 +36,7 @@ async function conversation(start) {
     const { payload } = await decision(op);
     send("approval.completed", { decision: payload.decision }, at(op));
   };
-  const call = async (
-    op,
-    link,
-    input = args,
-    name = "transfer",
-    end = true,
-  ) => {
+  const call = async (op, link, input = args, name = "transfer") => {
     const intercepted =
       start.payload.interceptAll === true ||
       start.payload.interceptions.some((i) => i.name === name);
@@ -83,8 +78,7 @@ async function conversation(start) {
       }
     }
     send("tool.started", { name }, at(op));
-    if (end)
-      send("tool.completed", { name, output: "ok", execution: "real" }, at(op));
+    send("tool.completed", { name, output: "ok", execution: "real" }, at(op));
   };
 
   send("run.started", {}, { runId, correlationId: start.id });
@@ -135,8 +129,16 @@ async function conversation(start) {
       break;
     case "thenCrash":
       await approval("a1");
-      await call("t1", undefined, args, "transfer", false);
-      process.exit(1);
+      send(
+        "tool.requested",
+        { name: "transfer", input: args, intercepted: false },
+        at("t1"),
+      );
+      // Pipe writes can be asynchronous (macOS): exit once the last frame is out.
+      send("tool.started", { name: "transfer" }, at("t1"), () =>
+        process.exit(1),
+      );
+      return;
   }
   send("run.completed", { output: "done" }, { runId });
 }

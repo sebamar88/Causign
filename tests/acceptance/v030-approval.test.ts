@@ -42,6 +42,7 @@ describe("AUD-01 approvals bound to one tool call", () => {
       mocks: { transfer: { error: { message: "down" } } },
     });
     expect(s.result.status).toBe("FAIL");
+    expect(s.result.assertions[0]!.reason).toContain("has no approval");
   });
 
   it("never passes on arguments that were not recorded", async () => {
@@ -73,5 +74,37 @@ describe("AUD-01 approvals bound to one tool call", () => {
     expect(() =>
       contract.tool("transfer").not.toHaveBeenApprovedBeforeExecution(),
     ).toThrow("cannot be negated");
+  });
+});
+
+describe("AUD-01 the SDK binds a tool call to its approval", () => {
+  const sdk = (mode: string, decision: "grant" | "reject" = "grant") =>
+    run("v030-binding-agent", mode, {
+      approvalDecisions: [{ decision }],
+      assertions: [
+        contract.tool("transfer").toHaveBeenApprovedBeforeExecution(),
+      ],
+    });
+
+  it.each(["good", "each"])("passes %s", async (mode) => {
+    expect((await sdk(mode)).result.status).toBe("PASS");
+  });
+
+  it("records, without blocking, an execution after a rejection", async () => {
+    const s = await sdk("ignoresRejection", "reject");
+    expect(s.events("tool.started")).toHaveLength(1);
+    expect(s.result.status).toBe("FAIL");
+  });
+
+  it("fails one approval shared by two concurrent calls", async () => {
+    const { result } = await sdk("shared");
+    expect(result.status).toBe("FAIL");
+    expect(result.assertions[0]!.reason).toContain("already used");
+  });
+
+  it("ends the run for an approval it did not issue, even if caught", async () => {
+    const s = await sdk("foreign");
+    expect(s.result.status).toBe("ERROR");
+    expect(s.events("tool.started")).toHaveLength(0);
   });
 });
