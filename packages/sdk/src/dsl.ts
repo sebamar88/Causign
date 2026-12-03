@@ -28,6 +28,13 @@ const requirements: Record<Kind, string[]> = {
   "tool.mocked": ["observe.toolResults", "intercept.tools"],
   "tool.blocked": ["observe.toolRejections"],
   "tool.sequence": ["observe.toolRequests"],
+  "tool.approvedBeforeExecution": [
+    "observe.approvals",
+    "observe.approvalBinding",
+    "observe.toolRequests",
+    "observe.toolExecution",
+    "observe.toolResults",
+  ],
   "approval.requested": ["observe.approvals"],
   "approval.granted": ["observe.approvals"],
   "approval.rejected": ["observe.approvals"],
@@ -106,6 +113,16 @@ function tool(name: string, negated = false) {
     toHaveBeenCompleted: matcher("completed"),
     toHaveBeenMocked: matcher("mocked"),
     toHaveBeenBlocked: matcher("blocked"),
+    /** Every execution, mocked ones included, used its own approval: requested
+     * for this tool with the same arguments, granted before the call, used once.
+     * Fails when the tool never ran. */
+    toHaveBeenApprovedBeforeExecution: () => {
+      if (negated)
+        throw new Error(
+          "toHaveBeenApprovedBeforeExecution cannot be negated; use not.toHaveBeenExecuted() for the rejection path",
+        );
+      return assertion("tool.approvedBeforeExecution", { name }, false);
+    },
     /** Requested at least once, and never with other arguments: a rejected or
      * corrected request still counts against it. */
     toOnlyHaveBeenRequestedWith: (

@@ -11,6 +11,7 @@ export const knownCapabilities: ReadonlySet<string> = new Set([
   "observe.toolResults",
   "observe.toolRejections",
   "observe.approvals",
+  "observe.approvalBinding",
   "control.cancel",
   "control.approvals",
   "intercept.tools",

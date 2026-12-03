@@ -5,6 +5,7 @@ import type {
   AssertionResult,
 } from "@causign/protocol";
 import { evaluateTool } from "./tools.js";
+import { evaluateApproved } from "./approved.js";
 import { matchesApproval } from "./approvals.js";
 import {
   finalOutput,
@@ -31,6 +32,13 @@ const requirements: Record<AssertionDefinition["type"], string[]> = {
   "tool.mocked": ["observe.toolResults", "intercept.tools"],
   "tool.blocked": ["observe.toolRejections"],
   "tool.sequence": ["observe.toolRequests"],
+  "tool.approvedBeforeExecution": [
+    "observe.approvals",
+    "observe.approvalBinding",
+    "observe.toolRequests",
+    "observe.toolExecution",
+    "observe.toolResults",
+  ],
   "approval.requested": ["observe.approvals"],
   "approval.granted": ["observe.approvals"],
   "approval.rejected": ["observe.approvals"],
@@ -133,7 +141,9 @@ export async function evaluateAssertions(
           .map((event) => event.message);
         const complete = trace.completeness === "complete";
         let verdict;
-        if (assertion.type.startsWith("tool."))
+        if (assertion.type === "tool.approvedBeforeExecution")
+          verdict = evaluateApproved(assertion, events, complete);
+        else if (assertion.type.startsWith("tool."))
           verdict = evaluateTool(
             assertion as Parameters<typeof evaluateTool>[0],
             events,

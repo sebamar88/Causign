@@ -42,6 +42,13 @@ const matcherRequirements: Record<AssertionDefinition["type"], string[]> = {
   "tool.mocked": ["observe.toolResults", "intercept.tools"],
   "tool.blocked": ["observe.toolRejections"],
   "tool.sequence": ["observe.toolRequests"],
+  "tool.approvedBeforeExecution": [
+    "observe.approvals",
+    "observe.approvalBinding",
+    "observe.toolRequests",
+    "observe.toolExecution",
+    "observe.toolResults",
+  ],
   "approval.requested": ["observe.approvals"],
   "approval.granted": ["observe.approvals"],
   "approval.rejected": ["observe.approvals"],

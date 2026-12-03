@@ -124,6 +124,15 @@ export type AssertionDefinition =
     }
   | {
       id: string;
+      type: "tool.approvedBeforeExecution";
+      parameters: {
+        name: string;
+      };
+      negated: false;
+      requirements: string[];
+    }
+  | {
+      id: string;
       type: "tool.sequence";
       parameters: {
         /**
@@ -418,6 +427,15 @@ export type AssertionDefinition =
         undeclared?: boolean;
       };
       negated: boolean;
+      requirements: string[];
+    }
+  | {
+      id: string;
+      type: "tool.approvedBeforeExecution";
+      parameters: {
+        name: string;
+      };
+      negated: false;
       requirements: string[];
     }
   | {
