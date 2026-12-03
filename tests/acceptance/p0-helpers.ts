@@ -18,7 +18,8 @@ export async function run(
     | "dx45-agent"
     | "v030-agent"
     | "v030-approval-agent"
-    | "v030-binding-agent",
+    | "v030-binding-agent"
+    | "v030-late-agent",
   mode: string,
   scenario: Record<string, unknown> = {},
   env?: Record<string, string>,

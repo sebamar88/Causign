@@ -126,6 +126,7 @@ export async function serveAgent(
       string,
       {
         active: boolean;
+        completed: boolean;
         abort: AbortController;
         pending: Map<
           string,
@@ -258,6 +259,7 @@ export async function serveAgent(
     if (!runs.get(runId)?.active) return;
     try {
       emit(type, payload, { runId, ...extra });
+      runs.get(runId)!.completed = type === "run.completed";
     } catch (error) {
       // A bounded output refusal is transport loss, not a frame we can claim to emit.
       if (error instanceof TransportFailure) {
@@ -284,6 +286,7 @@ export async function serveAgent(
   const start = (message: RunStart) => {
     const run = {
       active: true,
+      completed: false,
       abort: new AbortController(),
       pending: new Map<
         string,
@@ -367,6 +370,61 @@ export async function serveAgent(
       });
       throw new Interrupted(reason);
     };
+    // Asking after run.completed: the run could pass although the agent went on.
+    // The runner rejects any frame that follows a terminal, so one is enough. It
+    // bypasses the session, which refuses it too, and carries no arguments.
+    let reportedLate = false;
+    const reportLate = (
+      type: "tool.requested" | "approval.requested",
+      name?: unknown,
+    ) => {
+      if (!run.completed || reportedLate) return;
+      reportedLate = true;
+      // Reporting must never replace the error the late call throws.
+      try {
+        diagnostic(
+          "A tool or approval was requested after the run completed; await that work before returning",
+        );
+        if (output.destroyed || output.writableEnded) return;
+        const tool = typeof name === "string" && name ? name : "(unnamed)";
+        const input = {
+          "causign.unrecorded": "requested after the run completed",
+        };
+        const line =
+          JSON.stringify(
+            validateMessage({
+              protocol: "causign/1",
+              id: `sdk:${++serial}`,
+              timestamp: new Date().toISOString(),
+              type,
+              runId: message.runId,
+              operationId: `operation:${++operations}`,
+              payload:
+                type === "tool.requested"
+                  ? { name: tool, input, intercepted: false }
+                  : {
+                      input,
+                      ...(name === undefined
+                        ? {}
+                        : { metadata: { "causign.tool": tool } }),
+                    },
+            }),
+          ) + "\n";
+        if (output.writableLength + Buffer.byteLength(line) > maxOutput) return;
+        // serveAgent may have returned and removed its own listener.
+        output.once("error", () => {});
+        send(line);
+      } catch {
+        // The stderr line above remains.
+      }
+    };
+    const requesting = (
+      type: "tool.requested" | "approval.requested",
+      name?: unknown,
+    ) => {
+      reportLate(type, name);
+      active();
+    };
     // The approvals this run issued, to the operationId that recorded each.
     const approvals = new WeakMap<ToolApproval, string>();
     const approve = async (input: JsonValue, payload: () => unknown) => {
@@ -400,7 +458,7 @@ export async function serveAgent(
       signal: run.abort.signal,
       diagnostic,
       rejectTool(name, input, rejection) {
-        active();
+        requesting("tool.requested", name);
         recordable(() => {
           validateJsonValue(rejection);
           if (message.payload.interceptions.some((m) => m.name === name))
@@ -418,7 +476,7 @@ export async function serveAgent(
         throw new Error(rejection.reason);
       },
       declineTool(name, input, reason) {
-        active();
+        requesting("tool.requested", name);
         const op = `operation:${++operations}`;
         announce(
           "tool.requested",
@@ -435,7 +493,7 @@ export async function serveAgent(
         throw new Interrupted(reason);
       },
       async callTool(name, input, execute, call) {
-        active();
+        requesting("tool.requested", name);
         const approval = call?.approval;
         const link =
           approval === undefined ? undefined : approvals.get(approval);
@@ -515,14 +573,14 @@ export async function serveAgent(
         return result;
       },
       async requestApproval(input) {
-        active();
+        requesting("approval.requested");
         if (options.observeApprovals === false)
           throw new Error("Approval observation is disabled by this adapter");
         recordable(() => validateJsonValue(input));
         return (await approve(input, () => ({ input }))).decision;
       },
       async requestToolApproval(name, input) {
-        active();
+        requesting("approval.requested", name);
         if (options.observeApprovals === false)
           throw new Error("Approval observation is disabled by this adapter");
         const { op, decision } = await approve(input, () => ({
