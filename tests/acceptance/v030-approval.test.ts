@@ -77,6 +77,49 @@ describe("AUD-01 approvals bound to one tool call", () => {
   });
 });
 
+describe("AUD-01 scenarios without the binding assertion replay as before", () => {
+  const executed =
+    (fixture: "v030-approval-agent" | "v030-binding-agent") => (mode: string) =>
+      run(fixture, mode, {
+        approvalDecisions: [{ decision: "grant" }],
+        assertions: [contract.tool("transfer").toHaveBeenExecuted()],
+      });
+  const replay = (plan: unknown, mode: string) =>
+    executePlan(
+      plan as never,
+      openProcess({
+        command: process.execPath,
+        args: [resolve("fixtures/v030-approval-agent.mjs"), mode],
+      }),
+    );
+
+  it("leaves the capability out of a plan that does not need it", async () => {
+    const { plan, result } = await executed("v030-binding-agent")("good");
+    expect(result.status).toBe("PASS");
+    expect(plan!.capabilities).not.toContain("observe.approvalBinding");
+  });
+
+  it.each([
+    ["linked", "unsupported"],
+    ["unsupported", "linked"],
+  ])("replays a plan from %s against %s", async (recorded, replayed) => {
+    const { plan, result } = await executed("v030-approval-agent")(recorded);
+    expect(result.status).toBe("PASS");
+    expect((await replay(plan, replayed)).status).toBe("PASS");
+  });
+
+  it("keeps the capability in a plan with the binding assertion", async () => {
+    const { plan, result } = await run("v030-binding-agent", "good", {
+      approvalDecisions: [{ decision: "grant" }],
+      assertions: [
+        contract.tool("transfer").toHaveBeenApprovedBeforeExecution(),
+      ],
+    });
+    expect(result.status).toBe("PASS");
+    expect(plan!.capabilities).toContain("observe.approvalBinding");
+  });
+});
+
 describe("AUD-01 the SDK binds a tool call to its approval", () => {
   const sdk = (mode: string, decision: "grant" | "reject" = "grant") =>
     run("v030-binding-agent", mode, {
