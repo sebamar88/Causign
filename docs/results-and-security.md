@@ -12,6 +12,9 @@ plus bounded diagnostics. Each suite receives a unique results directory beneath
 | Plan files     | `{ schemaVersion: '1', plan: RunPlan }`                                       |
 | Trace files    | Protocol facts, coverage, receive order, completeness and terminal provenance |
 
+Plans, traces and results record the Causign version that produced them in
+`metadata["causign.version"]`. See the [version rule](protocol-v1.md#version-rule).
+
 Use manifest paths rather than deriving filenames from scenario IDs. Plans are
 decisions; traces are facts; assertions are claims with message/operation, metric
 or evaluator evidence. Inputs/outputs and diagnostics may contain sensitive data;

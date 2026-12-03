@@ -21,3 +21,11 @@ Latency uses the runner's monotonic clock from sending run.start to receiving it
 Scenario PASS/FAIL differs from run terminals: completed can FAIL assertions, domain run.failed is FAIL, infrastructure/protocol/evaluator problems are ERROR, and insufficient unexplained evidence prevents PASS. Explicit scenario SKIP starts no adapter. Missing capabilities are INCOMPATIBLE. User interruption exits 130; timeout cancellation is ERROR/2 and spontaneous cancellation is ERROR. Suite precedence is ERROR/2 > INCOMPATIBLE/3 > FAIL/1 > PASS or SKIP/0. Empty suites are ERROR.
 
 Managed stdin carries commands and stdout exclusively UTF-8 JSONL; stderr carries diagnostics. Executables and arguments are passed directly without a shell. Capture limits mark truncation and preserve partial invalid frames. One process per scenario provides state isolation, not a security sandbox. Unintercepted tools may have external effects, and model outputs remain nondeterministic.
+
+## Version rule
+
+- `schemaVersion` and `causign/1` stay while changes are additive: a new assertion type, capability, or `causign.*` metadata key.
+- Removing a field, or changing what one means, needs a new version.
+- A new payload field on the wire needs a capability, and is sent only to a peer that can read it. Otherwise use `metadata`.
+- An artifact is readable by the version that produced it, or a newer one.
+- Plans, traces and results record `metadata["causign.version"]`. The `causign.` prefix is reserved.

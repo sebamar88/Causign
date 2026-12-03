@@ -3,6 +3,7 @@ import {
   validateScenario,
   validatePlan,
   negotiate,
+  causignVersion,
   type AssertionDefinition,
   type CausignConfig,
   type AdapterReady,
@@ -206,6 +207,7 @@ export function negotiateScenario(
         ...defaultTransportLimits,
         scenarioTimeoutMs: prepared.definition.timeoutMs,
       },
+      metadata: { "causign.version": causignVersion },
     });
     return { status: "READY", plan: freeze(plan) };
   } catch (error) {
