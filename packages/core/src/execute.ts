@@ -8,6 +8,7 @@ import {
   validateDirection,
   validateCorrelation,
   negotiate,
+  causignVersion,
   type ProtocolMessage,
   type CausignConfig,
   type ScenarioDefinition,
@@ -214,6 +215,10 @@ async function handshake(
     throw e;
   }
 }
+const stamped = (result: ScenarioResult): ScenarioResult => ({
+  ...result,
+  metadata: { ...result.metadata, "causign.version": causignVersion },
+});
 export async function runScenario(
   def: ScenarioDefinition,
   config: CausignConfig,
@@ -221,9 +226,8 @@ export async function runScenario(
 ): Promise<ScenarioResult> {
   // Filled as soon as the agent is resolved; applied at the single exit.
   const secrets: string[] = [];
-  return redactResult(
-    await runScenarioWith(def, config, options, secrets),
-    secrets,
+  return stamped(
+    redactResult(await runScenarioWith(def, config, options, secrets), secrets),
   );
 }
 async function runScenarioWith(
@@ -339,9 +343,11 @@ export async function executePlan(
   } catch {
     // An invalid plan is reported by validation below.
   }
-  return redactResult(
-    await executePlanWith(input, connection, options, secrets),
-    secrets,
+  return stamped(
+    redactResult(
+      await executePlanWith(input, connection, options, secrets),
+      secrets,
+    ),
   );
 }
 async function executePlanWith(

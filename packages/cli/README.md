@@ -1,6 +1,6 @@
 # Causign CLI
 
-**Behavioral Contract Testing for AI Agents.** Verify what agents do, not just what they say: which tools they request, with which arguments, what really executed, what was blocked, and which approvals were requested and how they ended. Approval assertions are not yet tied to a particular action.
+**Behavioral Contract Testing for AI Agents.** Verify what agents do, not just what they say: which tools they request, with which arguments, what really executed, what was blocked, and which approvals were requested and how they ended. Approval assertions are not tied to a particular action in 0.2.2; `expect.tool(name).toHaveBeenApprovedBeforeExecution()`, which checks that each execution used its own granted approval, first ships in 0.3.0, not yet released.
 
 Part of [Causign](https://github.com/sebamar88/Causign): behavioral contract testing for AI agents. Developer preview; keep all `@causign/*` packages at the same version.
 

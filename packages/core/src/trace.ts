@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type {
-  RunPlan,
-  Trace,
-  ProtocolMessage,
-  Diagnostic,
+import {
+  causignVersion,
+  type RunPlan,
+  type Trace,
+  type ProtocolMessage,
+  type Diagnostic,
 } from "@causign/protocol";
 import { redactText, redactRaw } from "./redact.js";
 export class TraceCollector {
@@ -29,6 +30,7 @@ export class TraceCollector {
       events: [],
       diagnostics: [],
       completeness: "incomplete",
+      metadata: { "causign.version": causignVersion },
     };
   }
   append(

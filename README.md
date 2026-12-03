@@ -176,7 +176,7 @@ export default agentTest("a rejected refund never runs", {
 });
 ```
 
-Save as `refund.causign.ts` and configure an instrumented `support` agent. This follows the [support fixture](examples/support/scenario.mjs). Mocking and business approval are separate decisions. Approval assertions are not tied to a particular action: the `not.toHaveBeenExecuted` line is what protects the refund.
+Save as `refund.causign.ts` and configure an instrumented `support` agent. This follows the [support fixture](examples/support/scenario.mjs). Mocking and business approval are separate decisions. `expect.approval()` assertions are not tied to a particular action: the `not.toHaveBeenExecuted` line is what protects the refund. To assert that a tool ran only with its own granted approval, use `expect.tool(name).toHaveBeenApprovedBeforeExecution()` with `context.requestToolApproval` ([scenarios](docs/scenarios.md#approval-bound-to-a-tool-call)); it first ships in 0.3.0, not yet released.
 
 ### Arguments, counts and order
 

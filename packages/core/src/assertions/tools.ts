@@ -5,7 +5,10 @@ import type {
 } from "@causign/protocol";
 import { structuralEqual } from "./output.js";
 
-type ToolAssertion = Extract<AssertionDefinition, { type: `tool.${string}` }>;
+type ToolAssertion = Exclude<
+  Extract<AssertionDefinition, { type: `tool.${string}` }>,
+  { type: "tool.approvedBeforeExecution" }
+>;
 type Single = Exclude<ToolAssertion, { type: "tool.sequence" }>;
 /** undefined: the recorded evidence cannot decide. */
 export type Truth = boolean | undefined;

@@ -3,6 +3,7 @@ import {
   validateScenario,
   validatePlan,
   negotiate,
+  causignVersion,
   type AssertionDefinition,
   type CausignConfig,
   type AdapterReady,
@@ -41,6 +42,13 @@ const matcherRequirements: Record<AssertionDefinition["type"], string[]> = {
   "tool.mocked": ["observe.toolResults", "intercept.tools"],
   "tool.blocked": ["observe.toolRejections"],
   "tool.sequence": ["observe.toolRequests"],
+  "tool.approvedBeforeExecution": [
+    "observe.approvals",
+    "observe.approvalBinding",
+    "observe.toolRequests",
+    "observe.toolExecution",
+    "observe.toolResults",
+  ],
   "approval.requested": ["observe.approvals"],
   "approval.granted": ["observe.approvals"],
   "approval.rejected": ["observe.approvals"],
@@ -206,6 +214,7 @@ export function negotiateScenario(
         ...defaultTransportLimits,
         scenarioTimeoutMs: prepared.definition.timeoutMs,
       },
+      metadata: { "causign.version": causignVersion },
     });
     return { status: "READY", plan: freeze(plan) };
   } catch (error) {

@@ -11,6 +11,7 @@ export const knownCapabilities: ReadonlySet<string> = new Set([
   "observe.toolResults",
   "observe.toolRejections",
   "observe.approvals",
+  "observe.approvalBinding",
   "control.cancel",
   "control.approvals",
   "intercept.tools",
@@ -49,8 +50,13 @@ export function negotiate(
         reason: `${capability} requires ${dependencies.join(", ")}`,
       };
   }
-  const capabilities = [...advertised].filter((capability) =>
-    knownCapabilities.has(capability),
+  // observe.approvalBinding only counts when required, so plans that do not need
+  // it replay against adapters with or without it.
+  const capabilities = [...advertised].filter(
+    (capability) =>
+      knownCapabilities.has(capability) &&
+      (capability !== "observe.approvalBinding" ||
+        required.includes(capability)),
   );
   // @causign/adapter-vercel 0.1.1 claims to observe tool requests but omits the
   // ones it never executes. Every fixed version also advertises intercept.all.

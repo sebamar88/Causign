@@ -4,3 +4,4 @@ export * from "./capabilities.js";
 export * from "./correlations.js";
 export * from "./lifecycle.js";
 export * from "./executable.js";
+export * from "./version.js";

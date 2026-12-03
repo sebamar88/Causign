@@ -29,6 +29,38 @@ control and cancellation for custom handlers. Message, model-call and usage
 observation require explicit opt-in and truthful instrumentation. Consult SDK
 `AgentContext`/`BridgeOptions` types rather than inventing event APIs.
 
+### Approval for one tool call
+
+Not in 0.2.2: `requestToolApproval` and the `approval` option of `callTool` first
+ship in 0.3.0, which is not released yet.
+
+To let a scenario assert
+[`toHaveBeenApprovedBeforeExecution()`](scenarios.md#approval-bound-to-a-tool-call),
+ask for an approval for one call and pass it to that call. Asking and executing
+may be separate steps:
+
+```ts
+import { serveAgent } from "@causign/sdk";
+
+await serveAgent(
+  async (input, context) => {
+    const approval = await context.requestToolApproval("refund", input);
+    if (approval.decision !== "grant") return { refunded: false };
+    return context.callTool("refund", input, async () => ({ refunded: true }), {
+      approval,
+    });
+  },
+  { tools: ["refund"] },
+);
+```
+
+The approval is returned for a rejection too, and the SDK does not block a call
+made with it: the call is recorded and the assertion fails. Request the approval
+with the same tool name and arguments as the call. One approval covers one call.
+`callTool` ends the run as `ERROR` when given an approval that
+`requestToolApproval` did not return in this run. `requestApproval(input)` is
+unchanged and is not tied to a tool.
+
 ## Vercel AI SDK
 
 ```ts

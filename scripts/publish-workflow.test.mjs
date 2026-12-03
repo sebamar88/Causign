@@ -50,13 +50,14 @@ describe("lockstep versions", () => {
       found.set(manifest, JSON.parse(await readFile(manifest, "utf8")).version);
     }
     for (const file of [
+      "packages/protocol/src/version.ts",
       "packages/sdk/src/bridge.ts",
       "packages/adapter-vercel/src/index.ts",
       "packages/adapter-claude-code/src/bin.ts",
     ]) {
       const text = await readFile(file, "utf8");
       const announced = [
-        ...text.matchAll(/version(?::| \?\?) "(\d+\.\d+\.\d+)"/g),
+        ...text.matchAll(/[Vv]ersion(?::| \?\?| =) "(\d+\.\d+\.\d+)"/g),
       ];
       expect(announced.length, file).toBeGreaterThan(0);
       for (const [, version] of announced) found.set(file, version);

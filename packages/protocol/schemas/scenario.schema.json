@@ -466,6 +466,41 @@
               "minLength": 1
             },
             "type": {
+              "const": "tool.approvedBeforeExecution"
+            },
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["name"],
+              "additionalProperties": false
+            },
+            "negated": {
+              "const": false
+            },
+            "requirements": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": ["id", "type", "parameters", "negated", "requirements"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
               "const": "tool.sequence"
             },
             "parameters": {
