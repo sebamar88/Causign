@@ -54,7 +54,7 @@ describe("lockstep versions", () => {
       for (const [, version] of announced) found.set(file, version);
     }
     expect(Object.fromEntries(found)).toEqual(
-      Object.fromEntries([...found.keys()].map((key) => [key, "0.2.1"])),
+      Object.fromEntries([...found.keys()].map((key) => [key, "0.2.2"])),
     );
   });
 });
