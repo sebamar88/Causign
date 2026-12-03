@@ -54,8 +54,8 @@ The [actual workflow](../.github/workflows/ci.yml) covers:
 | `macos-15`         | ARM64        | 24.21.0     |
 | `ubuntu-24.04-arm` | ARM64        | 24.21.0     |
 
-The [publish workflow](npm-publishing.md) calls this one and publishes only if
-every job succeeds.
+It runs on pull requests. On `main`, the [publish workflow](npm-publishing.md)
+calls it and publishes only if every job succeeds.
 
 A separate job runs the Vercel adapter and acceptance tests against the floor
 and the newest release of the supported `ai` range.

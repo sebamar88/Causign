@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir } from "node:fs/promises";
+import { appendFile, mkdir, readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -34,6 +34,12 @@ export function requireTrustedPublishing(env) {
     throw new Error(
       "Publishing uses npm trusted publishing: run it from the GitHub workflow with id-token: write.",
     );
+}
+
+/** Lets the workflow skip publication when npm already has every version. */
+export async function reportPending(env, pending) {
+  if (env.GITHUB_OUTPUT)
+    await appendFile(env.GITHUB_OUTPUT, `pending=${pending.length > 0}\n`);
 }
 
 async function registryHas(pkg) {
@@ -114,7 +120,8 @@ async function main() {
       ? `Pending: ${pending.map((p) => `${p.name}@${p.version}`).join(", ")}`
       : "All package versions already published.",
   );
-  if (mode === "--dry-run" || !pending.length) return;
+  if (mode === "--dry-run") return reportPending(process.env, pending);
+  if (!pending.length) return;
   requireTrustedPublishing(process.env);
   // Every archive must exist before the first one becomes public.
   const archives = [];

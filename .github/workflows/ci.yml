@@ -1,9 +1,7 @@
 name: Causign release acceptance
-# Pushes to other branches are covered by their pull request. Running both asked
-# for two scarce macOS runners per commit. The publish workflow calls this one.
+# Runs on pull requests. On main the publish workflow calls it, so that a commit
+# never asks for two sets of scarce macOS runners.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_call:
 permissions:

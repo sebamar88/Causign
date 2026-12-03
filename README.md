@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/assets/causign-banner.svg" alt="Causign: behavioral contract testing for AI agents" width="100%"></p>
 <p align="center">
-<a href="https://github.com/sebamar88/Causign/actions/workflows/ci.yml"><img src="https://github.com/sebamar88/Causign/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<a href="https://github.com/sebamar88/Causign/actions/workflows/publish.yml"><img src="https://github.com/sebamar88/Causign/actions/workflows/publish.yml/badge.svg?branch=main" alt="CI"></a>
 <img src="https://img.shields.io/badge/Node-%E2%89%A522-22c55e?logo=nodedotjs&logoColor=white" alt="Node 22+">
 <img src="https://img.shields.io/badge/protocol-causign%2F1-8b5cf6" alt="Protocol causign/1">
 <img src="https://img.shields.io/badge/adapters-language%20neutral-06b6d4" alt="Language neutral adapters">

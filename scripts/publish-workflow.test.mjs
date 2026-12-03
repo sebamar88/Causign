@@ -17,7 +17,7 @@ function triggers(workflow) {
   return keys;
 }
 
-// Publication must be a deliberate act, never a side effect of a push.
+// Merging into main is the deliberate act; nothing else may publish.
 describe("publish workflow safeguards", () => {
   it("reads triggers past blank lines and comments", () => {
     expect(
@@ -25,11 +25,19 @@ describe("publish workflow safeguards", () => {
     ).toEqual(["workflow_dispatch", "push"]);
   });
 
-  it("runs only by manual dispatch with an explicit confirmation", async () => {
-    const workflow = await readFile(".github/workflows/publish.yml", "utf8");
-    expect(triggers(workflow)).toEqual(["workflow_dispatch"]);
-    expect(workflow).toContain("inputs.confirm == 'publish'");
+  it("runs on a push to main, or by hand to retry, and only from main", async () => {
+    const workflow = (
+      await readFile(".github/workflows/publish.yml", "utf8")
+    ).replaceAll("\r\n", "\n");
+    expect(triggers(workflow)).toEqual(["push", "workflow_dispatch"]);
+    expect(workflow).toContain("push:\n    branches: [main]\n");
+    expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
     expect(workflow).toContain("environment: prd");
+  });
+
+  it("accepts a commit on main once, not in two workflows", async () => {
+    const ci = await readFile(".github/workflows/ci.yml", "utf8");
+    expect(triggers(ci)).toEqual(["pull_request", "workflow_call"]);
   });
 });
 
@@ -99,6 +107,8 @@ describe("release gate", () => {
     expect(acceptance).toContain("uses: ./.github/workflows/ci.yml");
     expect(pack).toContain("needs: acceptance");
     expect(publish).toContain("needs: pack");
+    // Without a pending version there is nothing to publish.
+    expect(publish).toContain("if: needs.pack.outputs.pending == 'true'");
     // A condition such as always() would let a failed dependency through.
     expect(pack + publish).not.toMatch(/always\(\)|failure\(\)|cancelled\(\)/);
     expect(await read("ci")).toContain("workflow_call:");
