@@ -52,6 +52,7 @@ follow [the scenario schema](../packages/protocol/schemas/scenario.schema.json).
 | `expect.run().toHaveCostLessThan(amount)`            | Explicit final USD cost                      |
 
 Use `.not` to negate: `expect.tool('refund').not.toHaveBeenExecuted()`.
+`.toHaveBeenApprovedBeforeExecution()` and `expect.sequence` cannot be negated.
 Capabilities are inferred from matchers and mocks; `requirements` adds explicit
 ones. A real failure proves execution but not successful completion. Missing
 capabilities produce INCOMPATIBLE before execution, not assertion FAIL.

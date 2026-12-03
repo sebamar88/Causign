@@ -37,6 +37,17 @@ describe("AUD-01 approvals bound to one tool call", () => {
     expect(result.assertions[0]!.reason).toContain(why);
   });
 
+  it("passes a mocked call that used its own approval", async () => {
+    const s = await approved("linked", {
+      mocks: { transfer: { result: 1 } },
+    });
+    expect(s.result.status).toBe("PASS");
+    expect(s.events("tool.started")).toHaveLength(0);
+    expect(s.events("tool.completed")).toMatchObject([
+      { payload: { execution: "mock", output: 1 } },
+    ]);
+  });
+
   it("counts a mock that errored as an execution", async () => {
     const s = await approved("mockError", {
       mocks: { transfer: { error: { message: "down" } } },
