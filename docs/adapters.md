@@ -24,6 +24,10 @@ The static mock replaces the implementation. Put side effects inside the
 implementation, not before `callTool`; use `context.signal` for cooperative
 cancellation. stdout is protocol only; diagnostic logs belong on stderr.
 
+Await every tool and approval before the handler returns. From 0.3.0, not yet
+released, asking for one after the run completed ends it as `ERROR`
+(`late-request`); nothing is executed.
+
 The bridge provides output, tool evidence, interception, approval observation/
 control and cancellation for custom handlers. Message, model-call and usage
 observation require explicit opt-in and truthful instrumentation. Consult SDK
