@@ -49,6 +49,25 @@ List in `tools` every tool the agent can request, so that a misspelled name in a
 
 Put side effects inside the `callTool` implementation: a mocked or rejected call never runs it. Anything your code does outside `callTool` is not observed. When a model or provider call fails, throw `providerFailure(error)` so the run reads `ERROR` instead of `FAIL`.
 
+## Bind a tool call to its approval
+
+Not in 0.2.2: `requestToolApproval`, the `approval` option of `callTool` and `toHaveBeenApprovedBeforeExecution()` first ship in 0.3.0, which is not released yet.
+
+```ts
+await serveAgent(
+  async (input, context) => {
+    const approval = await context.requestToolApproval("refund", input);
+    if (approval.decision !== "grant") return { refunded: false };
+    return context.callTool("refund", input, async () => ({ refunded: true }), {
+      approval,
+    });
+  },
+  { tools: ["refund"] },
+);
+```
+
+A scenario then asserts `expect.tool("refund").toHaveBeenApprovedBeforeExecution()`. It passes only when every execution of `refund` used its own approval, requested for the same tool and arguments and granted before the call. The SDK records a call made with a rejected approval but does not block it; the assertion fails.
+
 A `PASS` means the declared assertions passed on what the agent reported. It is not a guarantee of safety or correctness.
 
 [Scenarios](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md) · [Connecting an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md) · [Results and security](https://github.com/sebamar88/Causign/blob/main/docs/results-and-security.md)

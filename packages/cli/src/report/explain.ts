@@ -135,6 +135,11 @@ export function explainAssertion(
             ? "Inspect the differing JSON paths. The recorded verdict determines whether this comparison passed."
             : "The recorded output and expected JSON are structurally equal.";
     }
+  } else if (
+    definition?.type === "tool.approvedBeforeExecution" &&
+    a.status === "FAIL"
+  ) {
+    explanation.guidance = `Every execution of ${definition.parameters.name} must use its own approval: get it from context.requestToolApproval with the same tool name and arguments, wait for a grant, then pass it to context.callTool as { approval }. One approval covers one call. With no execution this fails; assert not.toHaveBeenExecuted() for the rejection path.`;
   } else if (definition?.type.startsWith("tool.")) {
     explanation.guidance = `This assertion checks ${definition.type}. Requested, authorized, started, completed, mocked, and rejected are different facts.${d.trace?.completeness === "incomplete" ? " This trace is incomplete; absence cannot establish non-execution." : ""} Inspect linked lifecycle events.`;
   } else if (definition?.type === "run.latencyLessThan")

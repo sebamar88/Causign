@@ -16,6 +16,13 @@ Order is by what can make a `PASS` or a release wrong, then by user value and co
 | V3-07, AUD-10 | examples pass `tools`; broken reference removed                                                                                                                               |
 | AUD-01        | public claims reworded only; binding is not implemented                                                                                                                       |
 
+2026-12-03: the owner approved [the approval binding design](../../designs/2026-12-03-approval-binding.md). Implemented on branch `feat/approval-binding`, unreleased:
+
+| Finding | State                                                                                                                                            |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| V3-08   | version rule in [protocol v1](../../protocol-v1.md#version-rule); plans, traces and results record `metadata["causign.version"]`                 |
+| AUD-01  | `toHaveBeenApprovedBeforeExecution()`, `requestToolApproval` and `callTool(..., { approval })`, capability `observe.approvalBinding`; with tests |
+
 Behavior changes to name in release notes: an agent gets one grace period (1 s) instead of two to exit after its run; `console.log` stays redirected after `serveAgent` returns, so use matching SDK and CLI versions; `times: { min: 0 }` and replayed plans without assertions are now `ERROR`.
 
 ## Step 0: owner actions, no code

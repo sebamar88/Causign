@@ -101,3 +101,15 @@ it("preserves metric and evaluator provenance and navigable message evidence", (
   expect(e.evidence[1].reference).toMatchObject({ value: 2 });
   expect(e.evidence[2].reference).toMatchObject({ configHash: "h" });
 });
+it("tells a failed approval binding how to bind the call", () => {
+  const d = details();
+  d.plan.assertions[0] = {
+    id: "greeting",
+    type: "tool.approvedBeforeExecution",
+    parameters: { name: "delete" },
+    negated: false,
+    requirements: [],
+  };
+  d.result.assertions[0].status = "FAIL";
+  expect(explainAssertion(d, 0).guidance).toContain("requestToolApproval");
+});
