@@ -26,7 +26,7 @@ export const vercelCapabilities = [
 ] as const;
 export const vercelBridgeOptions = {
   name: "causign-vercel",
-  version: "0.2.1",
+  version: "0.2.2",
   observations: ["observe.messages", "observe.modelCalls", "observe.usage"],
   controlApprovals: false,
   observeApprovals: false,

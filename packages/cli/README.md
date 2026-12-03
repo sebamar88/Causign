@@ -9,9 +9,9 @@ Part of [Causign](https://github.com/sebamar88/Causign): behavioral contract tes
 Node 22 or later.
 
 ```sh
-npx --yes @causign/cli@0.2.1 init
-npx --yes @causign/cli@0.2.1 inspect
-npx --yes @causign/cli@0.2.1 run
+npx --yes @causign/cli@0.2.2 init
+npx --yes @causign/cli@0.2.2 inspect
+npx --yes @causign/cli@0.2.2 run
 ```
 
 The starter agent returns a local greeting; it calls no provider and runs no tools. In a project, install it with your scenarios' dependencies:
@@ -46,4 +46,4 @@ A `PASS` means the declared assertions passed within what the adapter reports. I
 
 ## Documentation
 
-[Getting started](https://github.com/sebamar88/Causign/blob/main/docs/getting-started.md) · [Scenarios](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md) · [Connect an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md) · [CI](https://github.com/sebamar88/Causign/blob/main/docs/ci.md) · [Reports](https://github.com/sebamar88/Causign/blob/main/docs/local-reports.md) · [Release notes](https://github.com/sebamar88/Causign/blob/main/docs/release-0.2.0.md)
+[Getting started](https://github.com/sebamar88/Causign/blob/main/docs/getting-started.md) · [Scenarios](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md) · [Connect an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md) · [CI](https://github.com/sebamar88/Causign/blob/main/docs/ci.md) · [Reports](https://github.com/sebamar88/Causign/blob/main/docs/local-reports.md) · [Release notes](https://github.com/sebamar88/Causign/blob/main/docs/release-0.2.2.md)

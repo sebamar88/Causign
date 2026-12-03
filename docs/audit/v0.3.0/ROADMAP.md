@@ -4,17 +4,17 @@ Order is by what can make a `PASS` or a release wrong, then by user value and co
 
 ## Implementation status
 
-2026-12-02: the owner authorized steps 1 and 2. They are implemented on the local branch `fix/release-gate-and-evidence`, with versions unchanged.
+2026-12-02: the owner authorized steps 1 and 2. They were merged in PR #13 and are released as [0.2.2](../../release-0.2.2.md).
 
-| Finding       | State                                                                                                                               |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| AUD-09, V3-09 | publish calls the acceptance workflow, packs without rights, publishes in a separate job; actions pinned. **Not yet run on GitHub** |
-| AUD-04        | Node 22 jobs added on Linux and Windows. Suite passed locally on 22.23.5, Windows                                                   |
-| V3-01, V3-04  | fixed, with tests                                                                                                                   |
-| V3-02, V3-11  | fixed: output is read until the process ends; exit problems are diagnostics, status unchanged                                       |
-| V3-03, V3-05  | fixed, with tests                                                                                                                   |
-| V3-07, AUD-10 | examples pass `tools`; broken reference removed                                                                                     |
-| AUD-01        | public claims reworded only; binding is not implemented                                                                             |
+| Finding       | State                                                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AUD-09, V3-09 | publish calls the acceptance workflow, packs without rights, publishes in a separate job; actions pinned. Passed on GitHub; the npm publish step itself runs first with 0.2.2 |
+| AUD-04        | Node 22 jobs added on Linux and Windows. Suite passed locally on 22.23.5, Windows                                                                                             |
+| V3-01, V3-04  | fixed, with tests                                                                                                                                                             |
+| V3-02, V3-11  | fixed: output is read until the process ends; exit problems are diagnostics, status unchanged                                                                                 |
+| V3-03, V3-05  | fixed, with tests                                                                                                                                                             |
+| V3-07, AUD-10 | examples pass `tools`; broken reference removed                                                                                                                               |
+| AUD-01        | public claims reworded only; binding is not implemented                                                                                                                       |
 
 Behavior changes to name in release notes: an agent gets one grace period (1 s) instead of two to exit after its run; `console.log` stays redirected after `serveAgent` returns, so use matching SDK and CLI versions; `times: { min: 0 }` and replayed plans without assertions are now `ERROR`.
 

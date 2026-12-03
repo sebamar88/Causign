@@ -1,6 +1,6 @@
 {
   "name": "@causign/adapter-claude-code",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Claude Code discovery and output adapter for Causign",
   "license": "Apache-2.0",
   "repository": {

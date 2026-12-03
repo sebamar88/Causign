@@ -1,6 +1,6 @@
 {
   "name": "@causign/protocol",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Language-neutral wire protocol and schemas for Causign agent testing",
   "license": "Apache-2.0",
   "repository": {

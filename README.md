@@ -11,7 +11,8 @@
 
 > **0.2.x is a developer preview.** Upgrading from 0.1.x includes breaking
 > changes and security fixes: read the
-> [release notes](docs/release-0.2.0.md) and
+> [release notes](docs/release-0.2.0.md), the
+> [0.2.2 corrections](docs/release-0.2.2.md) and the
 > [readiness report](docs/audit/RELEASE_READINESS.md).
 
 ## Meet Causign
@@ -108,15 +109,15 @@ Adapters declare capabilities. Unsupported requirements produce `INCOMPATIBLE` b
 From a new directory, use Node **22+** and one of these executors:
 
 ```sh
-npx --yes @causign/cli@0.2.1 init
-npx --yes @causign/cli@0.2.1 inspect
-npx --yes @causign/cli@0.2.1 run
+npx --yes @causign/cli@0.2.2 init
+npx --yes @causign/cli@0.2.2 inspect
+npx --yes @causign/cli@0.2.2 run
 ```
 
 | Executor | Equivalent command (replace `init` with `inspect` or `run`) |
 | -------- | ----------------------------------------------------------- |
-| pnpm dlx | `pnpm dlx @causign/cli@0.2.1 init`                          |
-| pnpx     | `pnpx @causign/cli@0.2.1 init`                              |
+| pnpm dlx | `pnpm dlx @causign/cli@0.2.2 init`                          |
+| pnpx     | `pnpx @causign/cli@0.2.2 init`                              |
 
 These executors download/cache the CLI without adding it to project dependencies.
 The starter requires no local SDK. Scenarios that import `@causign/sdk` need that
@@ -129,7 +130,7 @@ Use Node **22+**. In a new project:
 
 ```sh
 pnpm init
-pnpm add -D @causign/cli@0.2.1 @causign/sdk@0.2.1
+pnpm add -D @causign/cli@0.2.2 @causign/sdk@0.2.2
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run
