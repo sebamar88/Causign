@@ -1,10 +1,11 @@
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it, expect } from "vitest";
 import {
   archiveFor,
   planPublication,
+  reportPending,
   requireTrustedPublishing,
 } from "./publish-packages.mjs";
 const pkg = (name, dependencies = {}) => ({
@@ -67,4 +68,13 @@ it("publishes exactly the archive that was packed for a package", async () => {
   );
   await writeFile(join(directory, "causign-core-0.1.1.tgz"), "");
   await expect(archiveFor(root, core)).rejects.toThrow("one archive");
+});
+it("tells the workflow whether anything is pending", async () => {
+  const root = await mkdtemp(join(tmpdir(), "causign-output-"));
+  const output = join(root, "output");
+  await writeFile(output, "");
+  await reportPending({ GITHUB_OUTPUT: output }, [pkg("core")]);
+  await reportPending({ GITHUB_OUTPUT: output }, []);
+  await reportPending({}, []);
+  expect(await readFile(output, "utf8")).toBe("pending=true\npending=false\n");
 });

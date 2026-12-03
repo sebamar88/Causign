@@ -1,12 +1,10 @@
 name: Publish npm packages
-# Manual only. A push or merge never publishes.
+# A merge into main publishes any package version npm does not have yet, after the
+# whole acceptance passed. Running it by hand retries a failed release.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      confirm:
-        description: Type "publish" to publish missing package versions to npm
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -18,7 +16,7 @@ jobs:
   # The whole acceptance matrix, on the commit about to be published. A failed or
   # cancelled job stops everything below.
   acceptance:
-    if: github.ref == 'refs/heads/main' && inputs.confirm == 'publish'
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
 
   # Builds and packs without publishing rights.
@@ -27,6 +25,8 @@ jobs:
     # Pinned to match the acceptance image.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      pending: ${{ steps.plan.outputs.pending }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -36,6 +36,8 @@ jobs:
         with:
           node-version: 24.21.0
           package-manager-cache: false
+      - id: plan
+        run: node scripts/publish-packages.mjs --dry-run
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: node scripts/publish-packages.mjs --pack "$RUNNER_TEMP/archives"
@@ -48,6 +50,7 @@ jobs:
   # Holds the identity npm trusts, so it installs and builds nothing.
   publish:
     needs: pack
+    if: needs.pack.outputs.pending == 'true'
     environment: prd
     permissions:
       contents: read
