@@ -1,6 +1,8 @@
 import type {
   AgentReference,
+  Diagnostic,
   EvaluatorConfiguration,
+  RedactionRules,
   RunPlan,
   ScenarioDefinition,
   ScenarioResult,
@@ -70,6 +72,68 @@ export function environmentSecrets(
   ]);
 }
 
+/** Secrets the user declared by variable name or literal value. */
+export function ruleSecrets(
+  rules: RedactionRules | undefined,
+  env: AgentReference["env"],
+): string[] {
+  const parent = { ...process.env, ...env };
+  return spellings([
+    ...(rules?.values ?? []),
+    ...(rules?.env ?? []).map((name) => parent[name] ?? ""),
+  ]);
+}
+
+// Raw frames and nested JSON hold the escaped spelling.
+const spellings = (values: string[]) =>
+  longestFirst(
+    values
+      .filter((value) => value.length >= 4 && value !== REDACTED)
+      .flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]),
+  );
+
+const tokenCharacter = /[A-Za-z0-9._+/=-]/;
+
+/** Adds to `secrets` what the field and prefix rules find in a value: text under
+ * a declared field name, and tokens that start with a declared prefix. Once
+ * learned, a value is removed wherever it is written, not only where it was
+ * found. Prefixes are scanned, not compiled, so no rule can be made slow. */
+export function learnSecrets(
+  secrets: string[],
+  value: unknown,
+  rules: RedactionRules | undefined,
+): void {
+  if (!rules?.fields?.length && !rules?.prefixes?.length) return;
+  const fieldNames = new Set(rules.fields?.map((name) => name.toLowerCase()));
+  const found: string[] = [];
+  const queue: [unknown, boolean][] = [[value, false]];
+  while (queue.length) {
+    const [item, sensitive] = queue.pop()!;
+    if (typeof item === "string") {
+      if (sensitive) found.push(item);
+      for (const prefix of rules.prefixes ?? [])
+        for (
+          let start = item.indexOf(prefix), end = 0;
+          start >= 0;
+          start = item.indexOf(prefix, end)
+        ) {
+          end = start + prefix.length;
+          while (end < item.length && tokenCharacter.test(item[end]!)) end++;
+          found.push(item.slice(start, end));
+        }
+      continue;
+    }
+    if (!item || typeof item !== "object") continue;
+    for (const [key, child] of Object.entries(item)) {
+      if (!Array.isArray(item)) queue.push([key, false]);
+      queue.push([child, sensitive || fieldNames.has(key.toLowerCase())]);
+    }
+  }
+  const added = spellings(found).filter((one) => !secrets.includes(one));
+  if (added.length)
+    secrets.splice(0, secrets.length, ...longestFirst([...secrets, ...added]));
+}
+
 // A secret that contains another one must be removed whole.
 export function longestFirst(values: Iterable<string>): string[] {
   return [...new Set(values)].sort((a, b) => b.length - a.length);
@@ -119,13 +183,19 @@ export function redactDeep<T>(value: T, secrets: readonly string[]): T {
   if (typeof value === "string") return redactText(value, secrets) as T;
   if (Array.isArray(value))
     return value.map((item) => redactDeep(item, secrets)) as T;
-  if (value && typeof value === "object")
+  if (value && typeof value === "object") {
+    // Keys that become equal once redacted must not overwrite each other.
+    const taken = new Set<string>();
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        redactText(key, secrets),
-        redactDeep(item, secrets),
-      ]),
+      Object.entries(value).map(([key, item]) => {
+        const clean = redactText(key, secrets);
+        let unique = clean;
+        for (let n = 2; taken.has(unique); n++) unique = `${clean}#${n}`;
+        taken.add(unique);
+        return [unique, redactDeep(item, secrets)];
+      }),
     ) as T;
+  }
   return value;
 }
 
@@ -278,11 +348,14 @@ function redactPayload(
 }
 
 /** Message payload data is redacted. Diagnostics were redacted before they were
- * shortened, when they were collected. */
+ * shortened; they are redacted again for values learned since then. */
 export function redactTrace(trace: Trace, secrets: readonly string[]): Trace {
   if (!secrets.length) return trace;
   return {
     ...trace,
+    diagnostics: (trace.diagnostics ?? []).map((item) =>
+      redactDiagnostic(item, secrets),
+    ),
     events: trace.events.map((event) => ({
       ...event,
       message: {
@@ -290,6 +363,21 @@ export function redactTrace(trace: Trace, secrets: readonly string[]): Trace {
         payload: redactPayload(event.message.payload, secrets),
       } as Trace["events"][number]["message"],
     })),
+  };
+}
+
+function redactDiagnostic(
+  diagnostic: Diagnostic,
+  secrets: readonly string[],
+): Diagnostic {
+  const clean = (value: string) =>
+    redactText(value, secrets, diagnostic.truncated);
+  return {
+    ...diagnostic,
+    message: clean(diagnostic.message),
+    ...(diagnostic.rawFrame !== undefined
+      ? { rawFrame: clean(diagnostic.rawFrame) }
+      : {}),
   };
 }
 
@@ -311,18 +399,8 @@ export function redactResult(
         reason: redactText(assertion.reason, secrets),
       };
     }),
-    diagnostics: result.diagnostics.map((diagnostic) => ({
-      ...diagnostic,
-      message: redactText(diagnostic.message, secrets, diagnostic.truncated),
-      ...(diagnostic.rawFrame !== undefined
-        ? {
-            rawFrame: redactText(
-              diagnostic.rawFrame,
-              secrets,
-              diagnostic.truncated,
-            ),
-          }
-        : {}),
-    })),
+    diagnostics: result.diagnostics.map((item) =>
+      redactDiagnostic(item, secrets),
+    ),
   };
 }

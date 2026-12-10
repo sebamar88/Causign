@@ -18,6 +18,7 @@ import {
   type AgentReference,
   type AssertionResult,
   type Diagnostic,
+  type RedactionRules,
 } from "@causign/protocol";
 import { messageEvidence } from "./assertions/output.js";
 import {
@@ -48,6 +49,8 @@ import {
   redactResult,
   redactTrace,
   environmentSecrets,
+  ruleSecrets,
+  learnSecrets,
 } from "./redact.js";
 import { scenarioStatus } from "./results.js";
 export { suiteExitCode } from "./results.js";
@@ -55,6 +58,9 @@ export { runSuite } from "./suite.js";
 export interface RunOptions {
   limits?: TransportLimits;
   signal?: AbortSignal;
+  /** What else to keep out of saved evidence. A scenario takes it from
+   * `config.redaction`; pass it here when replaying a plan. */
+  redaction?: RedactionRules;
   evaluatorRegistry?: EvaluatorRegistry;
   evaluatorModuleLoader?: EvaluatorModuleLoader;
   connectionFactory?: (
@@ -226,6 +232,7 @@ export async function runScenario(
 ): Promise<ScenarioResult> {
   // Filled as soon as the agent is resolved; applied at the single exit.
   const secrets: string[] = [];
+  options = { ...options, redaction: config.redaction ?? options.redaction };
   return stamped(
     redactResult(await runScenarioWith(def, config, options, secrets), secrets),
   );
@@ -241,7 +248,13 @@ async function runScenarioWith(
   let agent: AgentReference | undefined;
   try {
     const prepared = prepareScenario(def, config);
-    secrets.push(...environmentSecrets(prepared.agent.env));
+    secrets.push(
+      ...longestFirst([
+        ...environmentSecrets(prepared.agent.env),
+        ...ruleSecrets(options.redaction, prepared.agent.env),
+      ]),
+    );
+    learnSecrets(secrets, prepared.definition, options.redaction);
     if (prepared.definition.skipReason)
       return {
         schemaVersion: "1",
@@ -334,6 +347,7 @@ export async function executePlan(
   let secrets = longestFirst([
     ...(connection.secrets ?? []),
     ...environmentSecrets(undefined),
+    ...ruleSecrets(options.redaction, undefined),
   ]);
   try {
     secrets = longestFirst([
@@ -343,6 +357,7 @@ export async function executePlan(
   } catch {
     // An invalid plan is reported by validation below.
   }
+  learnSecrets(secrets, input, options.redaction);
   return stamped(
     redactResult(
       await executePlanWith(input, connection, options, secrets),
@@ -418,7 +433,7 @@ async function executeConfigured(
   connection: ProcessConnection,
   options: RunOptions,
   context: Context,
-  secrets: readonly string[],
+  secrets: string[],
 ): Promise<ScenarioResult> {
   const runId = `run_${randomUUID()}`,
     limits = { ...defaultTransportLimits, ...plan.limits, ...options.limits },
@@ -428,6 +443,7 @@ async function executeConfigured(
       limits.maxTraceBytes,
       limits.maxMessages,
       secrets,
+      options.redaction,
     ),
     trace = collector.trace;
   const { session, iterator, deadline } = context;
@@ -660,6 +676,7 @@ async function executeConfigured(
         ? `The agent was ended by ${exit.signal} after the run`
         : `The agent exited with code ${exit.code} after the run`,
     });
+  learnSecrets(secrets, connection.stderr.text, options.redaction);
   if (connection.stderr.totalBytes)
     collector.diagnostic({
       kind: "stderr",
@@ -679,6 +696,8 @@ async function executeConfigured(
     options.evaluatorRegistry ?? {},
   );
   assertions.push(...unmockedViolation(trace));
+  // An evaluator may quote something the run itself never recorded.
+  learnSecrets(secrets, assertions, options.redaction);
   const result: ScenarioResult = {
     schemaVersion: "1",
     scenarioId: plan.scenarioId,

@@ -291,6 +291,7 @@ export interface CausignConfig {
   evaluators: {
     [k: string]: EvaluatorConfiguration;
   };
+  redaction?: RedactionRules;
   metadata?: {
     [k: string]: JsonValue;
   };
@@ -324,8 +325,19 @@ export interface EvaluatorConfiguration {
     [k: string]: JsonValue;
   };
 }
+/**
+ * This interface was referenced by `CausignConfig`'s JSON-Schema
+ * via the `definition` "RedactionRules".
+ */
+export interface RedactionRules {
+  env?: string[];
+  fields?: string[];
+  values?: string[];
+  prefixes?: string[];
+}
 }
 export type CausignConfig = ConfigContracts.CausignConfig;
+export type RedactionRules = ConfigContracts.RedactionRules;
 export type AgentReference = ConfigContracts.AgentReference;
 export type EvaluatorConfiguration = ConfigContracts.EvaluatorConfiguration;
 

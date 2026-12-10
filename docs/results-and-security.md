@@ -155,6 +155,39 @@ The last three do not change the status. The `serveAgent` redirect of
 A line that is not a protocol message is also searched for secrets written with
 the JSON escapes `\/` and `\uXXXX`; if one is found, the saved line is decoded.
 
+## Redaction rules
+
+From 0.3.0, not yet released, `redaction` in the configuration declares what
+else to keep out of saved evidence:
+
+```ts
+export default {
+  schemaVersion: "1",
+  agents,
+  evaluators: {},
+  redaction: {
+    env: ["INTERNAL_LOGIN"], // values of these variables
+    fields: ["password", "apiKey"], // text under these keys, at any depth
+    values: [process.env.TENANT_ID!], // literal values
+    prefixes: ["sk-", "ghp_"], // tokens that start like this
+  },
+};
+```
+
+Assertions are still evaluated on the real values. A value found by a field or
+prefix rule is then removed wherever it is written: plans, traces, results,
+diagnostics, stderr, console and report. `executePlan` takes the same rules in
+`RunOptions.redaction`.
+
+Limits, in addition to those above:
+
+- Values shorter than 4 characters, and numbers and booleans, are not removed.
+- `fields` reads structured data only: not text, not JSON inside a string.
+- A plan is saved before the run, so a value first learned during the run is not
+  removed from free text in that plan.
+- A prefix token ends at the first character outside `A-Z a-z 0-9 . _ + / = -`.
+- There are no user regular expressions, so a rule cannot stall a run.
+
 ## Inherited environment
 
 By default an agent receives the whole environment of the runner. From 0.3.0,

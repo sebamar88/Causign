@@ -21,6 +21,9 @@ import {
   redactEvaluators,
   redactInspected,
   environmentSecrets,
+  ruleSecrets,
+  learnSecrets,
+  longestFirst,
 } from "./redact.js";
 import { defaultTransportLimits } from "./transport/process.js";
 export interface PreparedScenario {
@@ -229,7 +232,11 @@ export function inspectScenario(
   config: CausignConfig,
 ): Inspection {
   const prepared = prepareScenario(def, config);
-  const secrets = environmentSecrets(prepared.agent.env);
+  const secrets = longestFirst([
+    ...environmentSecrets(prepared.agent.env),
+    ...ruleSecrets(config.redaction, prepared.agent.env),
+  ]);
+  learnSecrets(secrets, prepared, config.redaction);
   // Inspection is printed. Configured environment values must not appear in it.
   const evaluators = redactEvaluators(prepared.evaluators, secrets);
   return {
