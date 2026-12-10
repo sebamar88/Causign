@@ -3,7 +3,8 @@
 //   pnpm build
 //   CAUSIGN_LIVE=1 node scripts/provider-validation/run.mjs <provider> <model>
 //
-// providers: ollama (local, free), openai, anthropic, google (paid; each needs
+// providers: mock (simulated, no opt-in: it tests this harness, not a provider),
+// ollama (local, free), openai, anthropic, google (paid; each needs
 // its package and API key). At most 4 model calls per scenario, 300 output
 // tokens each, 5 scenarios, one repetition.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -12,6 +13,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const keys = {
+  mock: undefined,
   ollama: undefined,
   openai: "OPENAI_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
@@ -22,7 +24,7 @@ const refuse = (why) => {
   console.error(why);
   process.exit(2);
 };
-if (process.env.CAUSIGN_LIVE !== "1")
+if (provider !== "mock" && process.env.CAUSIGN_LIVE !== "1")
   refuse("Set CAUSIGN_LIVE=1 to call a real model. Nothing was run.");
 if (!Object.hasOwn(keys, provider ?? "") || !model)
   refuse(`usage: run.mjs <${Object.keys(keys).join("|")}> <model>`);

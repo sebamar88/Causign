@@ -12,6 +12,7 @@ const [provider, modelId, effects] = process.argv.slice(2);
 /** Provider packages are not dependencies of this repository. Install the one
  * you validate, for example `pnpm add -w -D @ai-sdk/openai`. */
 async function loadModel() {
+  if (provider === "mock") return (await import("./mock.mjs")).model;
   if (provider === "ollama") {
     // Loaded as TypeScript: Node 22.18 or newer.
     const { ollamaModel } =
