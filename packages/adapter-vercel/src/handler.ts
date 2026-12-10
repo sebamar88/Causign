@@ -86,6 +86,10 @@ export function createVercelHandler(
       context.unobservable(
         "The agent never called the instrumented model, so its behavior was not observed",
       );
+    if (observed.unusedResponses())
+      context.unobservable(
+        `Model replay: ${observed.unusedResponses()} recorded model responses were not used`,
+      );
     observed.reportUsage();
     return output as JsonValue;
   };

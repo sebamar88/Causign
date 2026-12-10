@@ -323,6 +323,7 @@ const payloadData = [
   "metadata",
   "model",
   "provider",
+  "models",
 ];
 
 function redactPayload(

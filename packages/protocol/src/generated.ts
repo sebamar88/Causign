@@ -632,6 +632,14 @@ export type StaticResponse =
       kind: "error";
       value: JsonValue;
     };
+export type ModelControl =
+  | {
+      mode: "record";
+    }
+  | {
+      mode: "replay";
+      calls: RecordedCall[];
+    };
 
 export interface Hello {
   protocol: "causign/1";
@@ -687,6 +695,7 @@ export interface RunStart {
     interceptAll?: boolean;
     interceptions: ToolMock[];
     approvalDecisions: ApprovalDecision[];
+    models?: ModelControl;
     limits: ExecutionLimits;
   };
   runId: string;
@@ -699,6 +708,13 @@ export interface ToolMock {
 export interface ApprovalDecision {
   decision: "grant" | "reject";
   input?: JsonValue;
+}
+export interface RecordedCall {
+  request: string;
+  kind: "generate" | "stream";
+  response?: JsonValue;
+  error?: JsonValue;
+  unreplayable?: string;
 }
 export interface ExecutionLimits {
   handshakeTimeoutMs?: number;
@@ -1003,6 +1019,8 @@ export type Hello = ProtocolContracts.Hello;
 export type AdapterReady = ProtocolContracts.AdapterReady;
 export type Configure = ProtocolContracts.Configure;
 export type AdapterConfigured = ProtocolContracts.AdapterConfigured;
+export type ModelControl = ProtocolContracts.ModelControl;
+export type RecordedCall = ProtocolContracts.RecordedCall;
 export type RunStart = ProtocolContracts.RunStart;
 export type RunStarted = ProtocolContracts.RunStarted;
 export type RunCancel = ProtocolContracts.RunCancel;
@@ -1071,6 +1089,14 @@ export type StaticResponse =
   | {
       kind: "error";
       value: JsonValue;
+    };
+export type ModelControl =
+  | {
+      mode: "record";
+    }
+  | {
+      mode: "replay";
+      calls: RecordedCall[];
     };
 
 export interface Trace {
@@ -1149,6 +1175,7 @@ export interface RunStart {
     interceptAll?: boolean;
     interceptions: ToolMock[];
     approvalDecisions: ApprovalDecision[];
+    models?: ModelControl;
     limits: ExecutionLimits;
   };
   runId: string;
@@ -1161,6 +1188,13 @@ export interface ToolMock {
 export interface ApprovalDecision {
   decision: "grant" | "reject";
   input?: JsonValue;
+}
+export interface RecordedCall {
+  request: string;
+  kind: "generate" | "stream";
+  response?: JsonValue;
+  error?: JsonValue;
+  unreplayable?: string;
 }
 export interface ExecutionLimits {
   handshakeTimeoutMs?: number;

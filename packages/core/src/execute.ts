@@ -57,6 +57,12 @@ import {
 } from "./redact.js";
 import { scenarioStatus } from "./results.js";
 import { buildId, fingerprint, modelsOf } from "./identity.js";
+import {
+  recordedCalls,
+  replayable,
+  type Recording,
+  type RecordedScenario,
+} from "./recording.js";
 export { suiteExitCode } from "./results.js";
 export { runSuite } from "./suite.js";
 export interface RunOptions {
@@ -65,6 +71,11 @@ export interface RunOptions {
   /** What else to keep out of saved evidence. A scenario takes it from
    * `config.redaction`; pass it here when replaying a plan. */
   redaction?: RedactionRules;
+  /** Records each run's model responses, or answers its model calls from a
+   * recording. The adapter must negotiate `control.modelReplay`. */
+  models?:
+    | { record: (scenarioId: string, calls: RecordedScenario) => void }
+    | { replay: Recording };
   evaluatorRegistry?: EvaluatorRegistry;
   evaluatorModuleLoader?: EvaluatorModuleLoader;
   connectionFactory?: (
@@ -276,17 +287,28 @@ async function runScenarioWith(
         ],
       };
     agent = prepared.agent;
+    // Checked before anything starts.
+    if (options.models && "replay" in options.models)
+      replayable(options.models.replay, def.id);
+    const requirements = options.models
+      ? [
+          ...new Set([
+            ...prepared.requirements,
+            "observe.modelCalls",
+            "control.modelReplay",
+          ]),
+        ]
+      : prepared.requirements;
     connection = (options.connectionFactory ?? openProcess)(
       prepared.agent,
       options.limits ?? {},
     );
-    const handshakeResult = await handshake(
-      connection,
-      options,
-      prepared.requirements,
-    );
+    const handshakeResult = await handshake(connection, options, requirements);
     context = handshakeResult.context;
-    const negotiated = negotiateScenario(prepared, handshakeResult.ready);
+    const negotiated = negotiateScenario(
+      { ...prepared, requirements },
+      handshakeResult.ready,
+    );
     if (negotiated.status !== "READY")
       return {
         schemaVersion: "1",
@@ -398,6 +420,11 @@ async function executePlanWith(
   let context: Context | undefined;
   try {
     plan = structuredClone(validatePlan(input));
+    // Replaying a plan runs the agent against its live model.
+    if (options.models || plan.requirements.includes("control.modelReplay"))
+      throw new Error(
+        "executePlan does not record or replay model responses; run the scenario instead",
+      );
     if (!plan.assertions.length)
       throw new Error(
         "This plan declares no assertions, so it cannot verify anything",
@@ -483,6 +510,14 @@ async function executeConfigured(
   try {
     deadline.arm(limits.scenarioTimeoutMs);
     start = performance.now();
+    const models = !options.models
+      ? undefined
+      : "record" in options.models
+        ? { mode: "record" as const }
+        : {
+            mode: "replay" as const,
+            calls: replayable(options.models.replay, plan.scenarioId),
+          };
     await send({
       ...envelope(),
       type: "run.start",
@@ -493,6 +528,7 @@ async function executeConfigured(
         ...(plan.unmockedTools === "reject" ? { interceptAll: true } : {}),
         approvalDecisions: plan.approvalDecisions,
         limits: plan.limits,
+        ...(models ? { models } : {}),
       },
     });
     while (true) {
@@ -706,11 +742,17 @@ async function executeConfigured(
       message: connection.stderr.text,
       truncated: connection.stderr.truncated,
     });
+  const replayed = !!options.models && "replay" in options.models;
+  if (options.models && "record" in options.models)
+    options.models.record(plan.scenarioId, recordedCalls(trace, secrets));
+  const durationMs =
+    start === undefined ? undefined : (end ?? performance.now()) - start;
+  // The duration of a replay says nothing about the latency of the agent.
   const metrics = {
-    ...(start !== undefined
-      ? { executionLatencyMs: (end ?? performance.now()) - start }
+    ...(durationMs !== undefined && !replayed
+      ? { executionLatencyMs: durationMs }
       : {}),
-    latencyComplete: !error && trace.completeness === "complete",
+    latencyComplete: !replayed && !error && trace.completeness === "complete",
   };
   const assertions = await evaluateAssertions(
     plan,
@@ -739,6 +781,9 @@ async function executeConfigured(
       ),
       "causign.adapter": { ...context.adapter },
       ...(models.length ? { "causign.models": models } : {}),
+      ...(options.models
+        ? { "causign.modelResponses": replayed ? "replayed" : "recorded" }
+        : {}),
     },
     status: violated(plan, assertions)
       ? "FAIL"
@@ -754,7 +799,7 @@ async function executeConfigured(
       ...structuredClone(trace.diagnostics),
       ...unusedMocks(plan, trace),
     ],
-    executionDurationMs: metrics.executionLatencyMs,
+    executionDurationMs: durationMs,
   };
   try {
     await options.onTrace?.(structuredClone(redactTrace(trace, secrets)));

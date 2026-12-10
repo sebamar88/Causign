@@ -4,6 +4,7 @@ import {
   validatePlan,
   negotiate,
   causignVersion,
+  canonicalJson,
   type AssertionDefinition,
   type CausignConfig,
   type AdapterReady,
@@ -14,7 +15,6 @@ import {
   type NegotiationResult,
 } from "@causign/protocol";
 import { resolveConfiguration } from "./config.js";
-import { canonical } from "./identity.js";
 import {
   redactAgent,
   redactDefinition,
@@ -108,7 +108,7 @@ export function prepareScenario(
   const rules = new Set<string>();
   for (const rule of definition.approvalDecisions ?? []) {
     const key = Object.hasOwn(rule, "input")
-      ? `input:${canonical(rule.input!)}`
+      ? `input:${canonicalJson(rule.input!)}`
       : "default";
     if (rules.has(key)) throw new Error("Conflicting duplicate approval rules");
     rules.add(key);

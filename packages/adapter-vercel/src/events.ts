@@ -1,6 +1,13 @@
 import { wrapLanguageModel } from "ai";
 import type { AgentContext } from "@causign/sdk";
-import type { Usage } from "@causign/protocol";
+import type { JsonValue, Usage } from "@causign/protocol";
+import {
+  recorded,
+  recordedError,
+  replayedError,
+  requestDigest,
+  revived,
+} from "./replay.js";
 export type VercelModel = Parameters<typeof wrapLanguageModel>[0]["model"];
 export interface ModelObserver {
   /** A new response begins; earlier tool calls have had their chance to run. */
@@ -23,6 +30,8 @@ export function observeModel(
   calls(): number;
   /** Streams that have neither finished nor failed. */
   openStreams(): number;
+  /** Recorded responses that a replay has not used. */
+  unusedResponses(): number;
 } {
   let failed: { error: unknown } | undefined;
   let calls = 0,
@@ -31,19 +40,69 @@ export function observeModel(
     outputTokens = 0,
     inputKnown = true,
     outputKnown = true;
+  const control = context.models;
+  const replaying = control?.mode === "replay" ? control.calls : undefined;
+  const recording = control?.mode === "record";
+  let used = 0;
+  /** What each operation asked for, while recording. */
+  const requests = new Map<
+    string,
+    { request: string; kind: "generate" | "stream" }
+  >();
   const start = (current: { modelId: string; provider: string }) => {
     calls++;
     observer.started?.();
     return context.modelStarted({
       model: current.modelId,
       provider: current.provider,
+      ...(replaying ? { metadata: { "causign.replayed": true } } : {}),
     });
+  };
+  const callOf = (operation: string, outcome: object) => {
+    const asked = requests.get(operation);
+    return asked && ({ ...asked, ...outcome } as unknown as JsonValue);
   };
   const fail = (operation: string, error: unknown) => {
     failed = { error };
-    if (!context.signal.aborted) context.modelFailed(operation, message(error));
+    if (context.signal.aborted) return;
+    const call = callOf(operation, { error: recordedError(error) });
+    if (call) context.modelFailed(operation, message(error), call);
+    else context.modelFailed(operation, message(error));
   };
-  const complete = (operation: string, text: string[], result: any) => {
+  /** The recorded answer to this request. Never calls the provider: a request
+   * that was not recorded ends the run. */
+  const answer = (
+    operation: string,
+    kind: "generate" | "stream",
+    current: { modelId: string; provider: string },
+    params: object,
+  ): any => {
+    const call = replaying![used++];
+    if (!call)
+      return context.unobservable(
+        "Model replay: the agent made more model calls than were recorded",
+      );
+    if (call.request !== requestDigest(kind, current, params))
+      context.unobservable(
+        `Model replay: model call ${used} differs from the recorded request (model, prompt, tools or settings). Record again if the change is intended`,
+      );
+    if (call.unreplayable)
+      context.unobservable(
+        `Model replay: this response cannot be replayed because ${call.unreplayable}`,
+      );
+    if (call.error !== undefined) {
+      const error = replayedError(call.error);
+      fail(operation, error);
+      throw error;
+    }
+    return structuredClone(call.response);
+  };
+  const complete = (
+    operation: string,
+    text: string[],
+    result: any,
+    outcome?: object,
+  ) => {
     failed = undefined;
     const usage: Usage = {};
     if (result.usage.inputTokens.total !== undefined) {
@@ -56,38 +115,96 @@ export function observeModel(
     } else outputKnown = false;
     if (usage.inputTokens !== undefined && usage.outputTokens !== undefined)
       usage.totalTokens = usage.inputTokens + usage.outputTokens;
-    context.modelCompleted(operation, { output: text, usage });
+    const call = outcome && callOf(operation, outcome);
+    context.modelCompleted(operation, {
+      output: text,
+      // Replayed tokens were spent when recorded, not by this run.
+      ...(replaying
+        ? {
+            usage: {},
+            metadata: { "causign.replayedUsage": { ...usage } as JsonValue },
+          }
+        : { usage }),
+      ...(call ? { metadata: { "causign.call": call } } : {}),
+    });
     observer.finished?.(result.finishReason.unified);
   };
   const wrapped = wrapLanguageModel({
     model,
     middleware: {
-      wrapGenerate: async ({ doGenerate, model }) => {
+      wrapGenerate: async ({ doGenerate, model, params }) => {
         const operation = start(model);
-        let result;
-        try {
-          result = await doGenerate();
-        } catch (error) {
-          fail(operation, error);
-          throw error;
-        }
+        if (recording)
+          requests.set(operation, {
+            request: requestDigest("generate", model, params),
+            kind: "generate",
+          });
+        let result: Awaited<ReturnType<typeof doGenerate>>;
+        if (replaying) {
+          result = answer(operation, "generate", model, params);
+          revived(result.response);
+        } else
+          try {
+            result = await doGenerate();
+          } catch (error) {
+            fail(operation, error);
+            throw error;
+          }
         result.content.forEach((part) => observer.part?.(part));
         complete(
           operation,
           result.content.flatMap((p) => (p.type === "text" ? [p.text] : [])),
           result,
+          recording
+            ? recorded(
+                {
+                  content: result.content,
+                  finishReason: result.finishReason,
+                  usage: result.usage,
+                  warnings: result.warnings,
+                  providerMetadata: result.providerMetadata,
+                  // Without headers and bodies, which can carry credentials.
+                  response: result.response && {
+                    id: result.response.id,
+                    modelId: result.response.modelId,
+                    timestamp: result.response.timestamp,
+                  },
+                },
+                result.content,
+              )
+            : undefined,
         );
         return result;
       },
-      wrapStream: async ({ doStream, model }) => {
+      wrapStream: async ({ doStream, model, params }) => {
         const operation = start(model);
-        let result;
-        try {
-          result = await doStream();
-        } catch (error) {
-          fail(operation, error);
-          throw error;
-        }
+        if (recording)
+          requests.set(operation, {
+            request: requestDigest("stream", model, params),
+            kind: "stream",
+          });
+        let result: Awaited<ReturnType<typeof doStream>>;
+        if (replaying) {
+          // The recorded parts in their order; their timing is not recorded.
+          const { parts } = answer(operation, "stream", model, params);
+          result = {
+            stream: new ReadableStream({
+              start(controller) {
+                for (const part of parts)
+                  controller.enqueue(
+                    part.type === "response-metadata" ? revived(part) : part,
+                  );
+                controller.close();
+              },
+            }),
+          };
+        } else
+          try {
+            result = await doStream();
+          } catch (error) {
+            fail(operation, error);
+            throw error;
+          }
         open++;
         let settled = false;
         const settle = () => {
@@ -95,6 +212,7 @@ export function observeModel(
           open--;
         };
         const text: string[] = [];
+        const parts: any[] = [];
         const reader = result.stream.getReader();
         const stream: typeof result.stream = new ReadableStream({
           async pull(controller) {
@@ -118,6 +236,7 @@ export function observeModel(
             }
             const part = next.value;
             if (part.type === "text-delta") text.push(part.delta);
+            if (recording && part.type !== "raw") parts.push(part);
             if (!settled && part.type === "error") {
               settle();
               fail(operation, part.error);
@@ -126,7 +245,12 @@ export function observeModel(
             observer.part?.(part);
             if (!settled && part.type === "finish") {
               settle();
-              complete(operation, text.length ? [text.join("")] : [], part);
+              complete(
+                operation,
+                text.length ? [text.join("")] : [],
+                part,
+                recording ? recorded({ parts }, parts) : undefined,
+              );
             }
             controller.enqueue(part);
           },
@@ -141,7 +265,9 @@ export function observeModel(
     failure: () => failed,
     calls: () => calls,
     openStreams: () => open,
+    unusedResponses: () => Math.max(0, (replaying?.length ?? 0) - used),
     reportUsage() {
+      if (replaying) return context.reportUsage({});
       context.reportUsage({
         ...(inputKnown ? { inputTokens } : {}),
         ...(outputKnown ? { outputTokens } : {}),

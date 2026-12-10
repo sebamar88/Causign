@@ -1,0 +1,115 @@
+// An AI SDK application with a SIMULATED provider. Every real provider call is
+// written to the effects file, so that a replay can prove it made none.
+// usage: node v030-model-agent.mjs <mode> <provider log>
+import { appendFileSync } from "node:fs";
+import {
+  APICallError,
+  generateText,
+  isStepCount,
+  jsonSchema,
+  streamText,
+} from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import * as sdk from "../packages/sdk/dist/index.js";
+import * as vercel from "../packages/adapter-vercel/dist/index.js";
+
+const [mode, log] = process.argv.slice(2);
+const usage = {
+  inputTokens: { total: 2, noCache: 2, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 1, text: 1, reasoning: 0 },
+};
+const finishReason = (unified) => ({ unified, raw: unified });
+const call = {
+  type: "tool-call",
+  toolCallId: "call-1",
+  toolName: "lookup",
+  input: '{"id":1}',
+};
+const secretText = "synthetic-reply-secret-4242";
+const answer = {
+  type: "text",
+  text: mode === "secret" ? secretText : "the record",
+};
+const live = (item) => {
+  appendFileSync(log, "provider called\n");
+  if (mode === "outage")
+    throw new APICallError({
+      message: "overloaded",
+      url: "https://provider.invalid/v1",
+      requestBodyValues: {},
+      statusCode: 503,
+      isRetryable: false,
+    });
+  return item;
+};
+let step = 0;
+const script = [call, answer];
+const model = new MockLanguageModelV4({
+  doGenerate: async () => {
+    const part = live(script[step++]);
+    return {
+      content: [part],
+      finishReason: finishReason(part === call ? "tool-calls" : "stop"),
+      usage,
+      warnings: [],
+      response: { id: "r", modelId: "m", timestamp: new Date(0) },
+    };
+  },
+  doStream: async () => {
+    const part = live(script[step++]);
+    const chunks =
+      part === call
+        ? [call]
+        : [
+            { type: "text-start", id: "t" },
+            { type: "text-delta", id: "t", delta: "the " },
+            { type: "text-delta", id: "t", delta: "record" },
+            { type: "text-end", id: "t" },
+          ];
+    chunks.push({
+      type: "finish",
+      finishReason: finishReason(part === call ? "tool-calls" : "stop"),
+      usage,
+    });
+    return {
+      stream: new ReadableStream({
+        start(controller) {
+          chunks.forEach((chunk) => controller.enqueue(chunk));
+          controller.close();
+        },
+      }),
+    };
+  },
+});
+const tools = {
+  lookup: {
+    inputSchema: jsonSchema({
+      type: "object",
+      properties: { id: { type: "number" } },
+    }),
+    execute: async ({ id }) => `record ${id}`,
+  },
+};
+await sdk.serveAgent(
+  vercel.createVercelHandler(
+    { model, tools },
+    async ({ input, model, tools, signal, onStepEnd }) => {
+      const options = {
+        model,
+        tools,
+        prompt: mode === "changed" ? "another question" : input.question,
+        abortSignal: signal,
+        stopWhen: isStepCount(mode === "stopsEarly" ? 1 : 3),
+        maxRetries: 0,
+      };
+      if (mode === "stream") {
+        const result = streamText({ ...options, onStepEnd, onError: () => {} });
+        return { reply: await result.text };
+      }
+      const result = await generateText({ ...options, onStepEnd });
+      if (mode === "extraCall") await generateText(options);
+      return { reply: result.text };
+    },
+  ),
+  vercel.vercelBridgeOptions,
+);

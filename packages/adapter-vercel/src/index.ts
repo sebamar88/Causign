@@ -23,6 +23,7 @@ export const vercelCapabilities = [
   "intercept.tools",
   "intercept.all",
   "control.cancel",
+  "control.modelReplay",
 ] as const;
 export const vercelBridgeOptions = {
   name: "causign-vercel",
@@ -30,6 +31,7 @@ export const vercelBridgeOptions = {
   observations: ["observe.messages", "observe.modelCalls", "observe.usage"],
   controlApprovals: false,
   observeApprovals: false,
+  controlModelReplay: true,
   recordsDeclinedRequests: true,
 } as const satisfies BridgeOptions;
 export interface VercelAdapterOptions {

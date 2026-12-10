@@ -179,6 +179,52 @@ The last three do not change the status. The `serveAgent` redirect of
 A line that is not a protocol message is also searched for secrets written with
 the JSON escapes `\/` and `\uXXXX`; if one is found, the saved line is decoded.
 
+## Model record and replay
+
+From 0.3.0, not yet released, for agents built with `@causign/adapter-vercel`:
+
+```sh
+causign run --record-model recordings/support.json   # live calls, saved
+causign run --replay-model recordings/support.json   # no model provider call
+```
+
+| Operation     | What it does                                             |
+| ------------- | -------------------------------------------------------- |
+| Tool mock     | Answers a tool call; the model is live                   |
+| Plan replay   | `executePlan` runs a saved plan again; the model is live |
+| Model replay  | Answers the agent's model calls from a recording         |
+| Report viewer | Reads saved artifacts; runs nothing                      |
+
+A request is matched by its position and by a digest of the model, provider,
+prompt, tools and settings. Headers and the abort signal are not part of it. Any
+difference ends the scenario as `ERROR`: a different request, one call more, or a
+recorded response left unused. A recorded violation stays `FAIL`. A provider
+failure is replayed as the same failure. A stream replays its parts in order,
+without their timing.
+
+Nothing starts, and the scenario is `ERROR`, when the scenario is not in the
+recording, its recording is incomplete, or a response cannot be replayed: it was
+redacted, contains a file, or exceeds 256 KiB. An adapter without
+`control.modelReplay` is `INCOMPATIBLE`, so it never calls the provider by
+mistake.
+
+A replayed run records no usage or cost, keeps the recorded token counts in
+`causign.replayedUsage`, marks results with `causign.modelResponses`, and cannot
+judge latency: a latency assertion is `ERROR`.
+
+Limits:
+
+- Only calls made through the instrumented model are covered. Tools, evaluators
+  and any other client in the agent can still reach the network; mock tools that
+  have external effects.
+- A prompt that holds the time, a random id or other changing data never matches
+  again.
+- A recording holds model responses in clear text apart from redaction. Treat it
+  as sensitive.
+- Its integrity digest detects accidental edits, not deliberate ones.
+- The outbound frame limit (1 MiB) bounds one scenario's recording.
+- `executePlan` does not record or replay.
+
 ## Redaction rules
 
 From 0.3.0, not yet released, `redaction` in the configuration declares what

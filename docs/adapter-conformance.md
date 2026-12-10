@@ -20,3 +20,15 @@ Replace the fixture agent configuration with your adapter executable/arguments a
 The native Vercel integration supports `ai` `>=7.0.100 <7.1.0` and is developed against `ai@7.0.127` using ToolLoopAgent and a deterministic MockLanguageModelV4. It supports output, messages, model calls, available usage, tool requests/execution/results/rejections, tool interception and cancellation. It does not advertise approval observation/control or cost observation; native `needsApproval`, provider tools and async iterable execution are rejected. Tokens are captured without price inference. Inputs are one prompt or nonempty user/assistant text messages. Unsupported fields and native tool behaviors fail closed. Live-provider tests are optional and do not replace deterministic acceptance; no provider secret is needed for the release suite.
 
 Packed acceptance installs all five tarballs and the pinned AI SDK peer in a fresh consumer, with no workspace source imports or manually linked node_modules. It runs the installed CLI for the five domain scenarios, Python and Vercel. Workspace `pnpm test:coverage` also records quantitative package-source coverage. Keep traces and assertion references when diagnosing a failure; do not infer business approval from mock provenance, completion from execution start, or statistical confidence from a single semantic verdict.
+
+## `control.modelReplay`
+
+Optional, for an adapter that observes model calls. `run.start.models` is then
+`{ mode: "record" }` or `{ mode: "replay", calls }`.
+
+- Recording: put `{ request, kind, response | error | unreplayable }` in
+  `model.completed.metadata["causign.call"]`, or for a failure in
+  `model.failed.error.details["causign.call"]`.
+- Replay: never call the provider. Answer calls in order, only when the request
+  digest matches; otherwise report `run.errored` with code `unobservable`. Do
+  the same when recorded calls are left over.

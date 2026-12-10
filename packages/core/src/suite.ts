@@ -36,6 +36,12 @@ export async function runSuite(
     if (options.signal?.aborted) break;
   }
   const interrupted = options.signal?.aborted ?? false;
+  if (options.models && "replay" in options.models)
+    diagnostics.push({
+      kind: "model-replay",
+      message:
+        "Model responses were replayed from a recording. These are not new inferences, and no usage, cost or latency of a live run was measured",
+    });
   if (
     !interrupted &&
     !options.allowAllSkipped &&

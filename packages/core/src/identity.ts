@@ -3,28 +3,18 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  canonicalJson,
   protocolModuleUrl,
-  type JsonValue,
   type Trace,
 } from "@causign/protocol";
 
 const sha256 = (data: string | Buffer, hash = createHash("sha256")) =>
   hash.update(data);
 
-/** JSON with object keys sorted at every level; the form that is hashed. */
-export function canonical(value: JsonValue): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  return `{${Object.keys(value)
-    .sort()
-    .map((k) => `${JSON.stringify(k)}:${canonical(value[k]!)}`)
-    .join(",")}}`;
-}
-
 /** Only for values already redacted: a hash of a secret can be guessed. */
 export const fingerprint = (value: unknown): string =>
   // The round trip drops what JSON would not save.
-  `sha256:${sha256(canonical(JSON.parse(JSON.stringify(value)))).digest("hex")}`;
+  `sha256:${sha256(canonicalJson(JSON.parse(JSON.stringify(value)))).digest("hex")}`;
 
 let build: string | undefined;
 /** A digest of the runner's own code, so that two builds with one version number

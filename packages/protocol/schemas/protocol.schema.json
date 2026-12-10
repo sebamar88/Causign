@@ -329,6 +329,46 @@
       ],
       "additionalProperties": false
     },
+    "ModelControl": {
+      "title": "ModelControl",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": { "mode": { "const": "record" } },
+          "required": ["mode"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": { "const": "replay" },
+            "calls": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/RecordedCall" }
+            }
+          },
+          "required": ["mode", "calls"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RecordedCall": {
+      "title": "RecordedCall",
+      "type": "object",
+      "properties": {
+        "request": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["generate", "stream"] },
+        "response": {
+          "$ref": "https://causign.dev/schemas/scenario.schema.json#/definitions/JsonValue"
+        },
+        "error": {
+          "$ref": "https://causign.dev/schemas/scenario.schema.json#/definitions/JsonValue"
+        },
+        "unreplayable": { "type": "string", "minLength": 1 }
+      },
+      "required": ["request", "kind"],
+      "additionalProperties": false
+    },
     "RunStart": {
       "title": "RunStart",
       "type": "object",
@@ -368,6 +408,7 @@
                 "$ref": "https://causign.dev/schemas/scenario.schema.json#/definitions/ApprovalDecision"
               }
             },
+            "models": { "$ref": "#/definitions/ModelControl" },
             "limits": {
               "$ref": "https://causign.dev/schemas/scenario.schema.json#/definitions/ExecutionLimits"
             }
