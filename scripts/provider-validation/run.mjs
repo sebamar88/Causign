@@ -141,7 +141,7 @@ if (provider === "ollama") {
     {},
     {
       // A closed port. Low ports such as 9 are refused by fetch itself.
-    OLLAMA_ORIGIN: "http://127.0.0.1:45999",
+      OLLAMA_ORIGIN: "http://127.0.0.1:45999",
     },
   );
   report.push({

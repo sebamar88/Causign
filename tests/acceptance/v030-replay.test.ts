@@ -82,6 +82,36 @@ describe("model record and replay", () => {
       );
     },
   );
+  it("keeps request digests out of the saved trace", async () => {
+    const traces: string[] = [];
+    const scenarios: Parameters<typeof createRecording>[0] = {};
+    await runSuite(
+      [
+        agentTest("scenario", {
+          agent: "a",
+          input: { question: "q" },
+          assertions: [contract.tool("lookup").toHaveBeenCompleted()],
+        }),
+      ],
+      {
+        schemaVersion: "1",
+        agents: {
+          a: {
+            command: process.execPath,
+            args: [resolve("fixtures/v030-model-agent.mjs"), "generate", log],
+          },
+        },
+        evaluators: {},
+      },
+      {
+        models: { record: (id, calls) => void (scenarios[id] = calls) },
+        onTrace: (trace) => void traces.push(JSON.stringify(trace)),
+      },
+    );
+    const digests = scenarios.scenario!.calls.map((call) => call.request);
+    expect(digests.length).toBeGreaterThan(0);
+    for (const digest of digests) expect(traces.join()).not.toContain(digest);
+  });
   it.each([
     ["changed", "differs from the recorded request"],
     ["extraCall", "more model calls than were recorded"],
