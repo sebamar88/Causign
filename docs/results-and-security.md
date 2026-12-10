@@ -268,12 +268,12 @@ Limits:
   call that the AI SDK makes through any other model ends the run as `ERROR`,
   while recording and while replaying. A call that replaces or disables the AI
   SDK's telemetry is not seen by this check.
-- A replay is offline for `fetch`, inside tools too; only `data:` URLs work.
-  Any other request ends the run as `ERROR`, even if the application catches the
-  failure. Mock a tool that needs the network, and turn off telemetry exporters
-  that send over `fetch`. A client that brings its own `fetch` dispatcher or
-  proxy agent, `node:http` and clients built on it, sockets, worker threads and
-  child processes are not covered: they still reach the network during a replay.
+- A replay is offline, inside tools too: the agent process cannot open a TCP,
+  TLS or IPC connection, and `fetch` takes only `data:` URLs. An attempt ends the
+  run as `ERROR`, even if the application catches the failure. Mock a tool that
+  needs the network or a local database, and turn off telemetry exporters. Not
+  covered: child processes, worker threads, UDP, native add-ons with their own
+  sockets, and connections the application opened before the replay started.
 - A replayed provider error carries its name, message, status, code, response
   body, `data`, causes, and the `retry-after`, `x-should-retry` and
   `x-ratelimit-*` headers. Other headers, and the headers of successful

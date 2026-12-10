@@ -33,9 +33,9 @@ does not have, so the version bump is a separate, authorized step.
 
 ## Replay is offline
 
-While replaying, `fetch` is refused except for `data:` URLs, inside tools too,
-and a model call through any model other than the instrumented one is `ERROR`.
-Mock tools that need the network and turn off exporters that send over `fetch`.
+While replaying, the agent process cannot open network connections, inside tools
+too, and a model call through any model other than the instrumented one is
+`ERROR`. Mock tools that need the network and turn off telemetry exporters.
 [Model record and replay](results-and-security.md#model-record-and-replay) lists
 what is not covered.
 

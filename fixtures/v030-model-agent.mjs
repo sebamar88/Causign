@@ -1,6 +1,8 @@
 // An AI SDK application with a SIMULATED provider. Every real provider call is
 // written to the effects file, so that a replay can prove it made none.
 // usage: node v030-model-agent.mjs <mode> <provider log>
+import http from "node:http";
+import https from "node:https";
 import { appendFileSync } from "node:fs";
 import {
   APICallError,
@@ -145,6 +147,17 @@ const tools = {
         await fetch("http://127.0.0.1:45999").catch(() => {});
       if (mode === "capturedFetch")
         await earlyFetch("http://127.0.0.1:45999").catch(() => {});
+      // Transports that are not the global fetch, plain and over TLS.
+      for (const [name, client] of [
+        ["nodeHttp", http],
+        ["nodeHttps", https],
+      ])
+        if (mode === name)
+          await new Promise((resolve) => {
+            client
+              .get(`${name.slice(4).toLowerCase()}://127.0.0.1:45999`, resolve)
+              .on("error", resolve);
+          });
       const sub = another(true);
       if (mode === "objectInTool")
         await generateObject({

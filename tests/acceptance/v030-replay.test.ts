@@ -242,6 +242,8 @@ describe("model record and replay", () => {
   it.each([
     "toolNetwork",
     "capturedFetch",
+    "nodeHttp",
+    "nodeHttps",
     "objectInTool",
     "noTelemetryInTool",
   ])("is offline inside tools too: %s", async (mode) => {

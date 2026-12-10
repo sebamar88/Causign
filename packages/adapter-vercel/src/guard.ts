@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { Socket } from "node:net";
 import { registerTelemetry } from "ai";
 import type { AgentContext } from "@causign/sdk";
 import type { VercelModel } from "./events.js";
@@ -40,15 +41,11 @@ export function watchModelCalls(context: AgentContext): void {
   });
 }
 
-/** Where Node's `fetch` looks up its dispatcher on every request. */
-const dispatchers = [1, 2].map((version) =>
-  Symbol.for(`undici.globalDispatcher.${version}`),
-);
-
-/** A replay is offline: not the original model object, and no `fetch` except
- * `data:`, inside tools too. A provider reached from a tool looks like any other
- * request. The dispatcher covers a `fetch` that was taken before the replay.
- * `node:http`, sockets and a client with its own dispatcher are not covered. */
+/** A replay is offline: not the original model object, and no outgoing
+ * connection, inside tools too. A provider reached from a tool looks like any
+ * other request. Every client that opens a TCP or IPC socket in this process is
+ * refused, whatever `fetch` or dispatcher it holds. Worker threads, child
+ * processes and connections opened before the replay are not covered. */
 export function closeProviders(
   model: VercelModel,
   context: AgentContext,
@@ -63,11 +60,19 @@ export function closeProviders(
     context.unobservable!(
       "Model replay: network access, which could reach a model provider. Mock the tool that needs it, or turn off what sends it",
     );
+  // A pooled connection would not connect again.
   const open = globalThis.fetch;
   globalThis.fetch = async (input, init) =>
     String(input instanceof Request ? input.url : input).startsWith("data:")
       ? open(input, init)
       : refuse();
-  for (const key of dispatchers)
-    (globalThis as any)[key] = { dispatch: refuse };
+  Socket.prototype.connect = function (this: Socket) {
+    try {
+      return refuse();
+    } catch (error) {
+      // Thrown here it would not reach every client; as a socket error it does.
+      process.nextTick(() => this.destroy(error as Error));
+      return this;
+    }
+  };
 }
