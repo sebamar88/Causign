@@ -500,3 +500,63 @@ describe("agent bridge", () => {
     expect(f.output.listenerCount("drain")).toBe(0);
   });
 });
+
+// A runner that is slow to read must not turn a late request into silence.
+it("reports a late request even when the output buffer is full", async () => {
+  const lines: string[] = [];
+  let release: (() => void)[] = [];
+  let holding = false;
+  const output = new Writable({
+    write(chunk, _encoding, callback) {
+      lines.push(String(chunk));
+      if (holding) release.push(callback);
+      else callback();
+    },
+  });
+  const input = new PassThrough();
+  let late: () => Promise<unknown>;
+  const done = serveAgent(
+    async (_input, context) => {
+      late = () => context.callTool("late", null, async () => null);
+      return "x".repeat(650);
+    },
+    {
+      input,
+      output,
+      diagnostics: new PassThrough(),
+      maxBufferedOutputBytes: 1024,
+    },
+  );
+  const send = (message: object) => input.write(JSON.stringify(message) + "\n");
+  const seen = async (type: string) => {
+    await vi.waitFor(() => expect(lines.join("")).toContain(`"${type}"`));
+  };
+  send(frame("hello", { supportedVersions: ["causign/1"] }));
+  await seen("adapter.ready");
+  send(frame("configure", { protocol: "causign/1" }));
+  await seen("adapter.configured");
+  holding = true;
+  send(
+    frame(
+      "run.start",
+      {
+        input: null,
+        interceptions: [],
+        approvalDecisions: [],
+        limits: { scenarioTimeoutMs: 1000 },
+      },
+      { runId: "r" },
+    ),
+  );
+  // Nothing after run.start is acknowledged, so the frames stay buffered.
+  await vi.waitFor(() => expect(output.writableLength).toBeGreaterThan(900));
+  await expect(late!()).rejects.toThrow("Run closed");
+  holding = false;
+  for (let n = 0; n < 10; n++) {
+    release.splice(0).forEach((callback) => callback());
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  expect(lines.join("")).toContain('"tool.requested"');
+  input.end();
+  await done;
+});

@@ -386,7 +386,8 @@ export async function serveAgent(
           "A tool or approval was requested after the run completed; await that work before returning",
         );
         if (output.destroyed || output.writableEnded) return;
-        const tool = typeof name === "string" && name ? name : "(unnamed)";
+        const tool =
+          typeof name === "string" && name ? name.slice(0, 512) : "(unnamed)";
         const input = {
           "causign.unrecorded": "requested after the run completed",
         };
@@ -410,7 +411,8 @@ export async function serveAgent(
                     },
             }),
           ) + "\n";
-        if (output.writableLength + Buffer.byteLength(line) > maxOutput) return;
+        // The buffer limit does not apply: it is one short frame per run, and
+        // dropping it would let the run pass.
         // serveAgent may have returned and removed its own listener.
         output.once("error", () => {});
         send(line);
