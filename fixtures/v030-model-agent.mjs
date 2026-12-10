@@ -143,6 +143,8 @@ const tools = {
       // A closed local port: nothing is reachable, but the attempt is made.
       if (mode === "toolNetwork")
         await fetch("http://127.0.0.1:45999").catch(() => {});
+      if (mode === "capturedFetch")
+        await earlyFetch("http://127.0.0.1:45999").catch(() => {});
       const sub = another(true);
       if (mode === "objectInTool")
         await generateObject({
@@ -163,6 +165,8 @@ const tools = {
   },
 };
 const original = model;
+/** Taken before any replay starts, as a client built at import time does. */
+const earlyFetch = globalThis.fetch;
 /** Nothing listens there; a replay must not even get this far. */
 const refused = (error) => {
   if (!(error instanceof TypeError)) throw error;

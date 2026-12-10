@@ -239,15 +239,17 @@ describe("model record and replay", () => {
     const replayed = await execute("toolFetch", recorded.replay);
     expect(replayed.result.status).toBe("PASS");
   });
-  it.each(["toolNetwork", "objectInTool", "noTelemetryInTool"])(
-    "is offline inside tools too: %s",
-    async (mode) => {
-      const recorded = await record("generate");
-      const replayed = await execute(mode, recorded.replay);
-      expect(replayed.result.status).toBe("ERROR");
-      expect(providerCalls()).toBe(0);
-    },
-  );
+  it.each([
+    "toolNetwork",
+    "capturedFetch",
+    "objectInTool",
+    "noTelemetryInTool",
+  ])("is offline inside tools too: %s", async (mode) => {
+    const recorded = await record("generate");
+    const replayed = await execute(mode, recorded.replay);
+    expect(replayed.result.status).toBe("ERROR");
+    expect(providerCalls()).toBe(0);
+  });
   it("does not call a recording complete that is too large to send", async () => {
     const big = [contract.output().toEqual({ reply: "big" })];
     const live = await execute("big", undefined, big);

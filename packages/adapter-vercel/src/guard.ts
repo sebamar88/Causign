@@ -40,9 +40,15 @@ export function watchModelCalls(context: AgentContext): void {
   });
 }
 
+/** Where Node's `fetch` looks up its dispatcher on every request. */
+const dispatchers = [1, 2].map((version) =>
+  Symbol.for(`undici.globalDispatcher.${version}`),
+);
+
 /** A replay is offline: not the original model object, and no `fetch` except
  * `data:`, inside tools too. A provider reached from a tool looks like any other
- * request. `node:http` and other transports are not covered. */
+ * request. The dispatcher covers a `fetch` that was taken before the replay.
+ * `node:http`, sockets and a client with its own dispatcher are not covered. */
 export function closeProviders(
   model: VercelModel,
   context: AgentContext,
@@ -53,11 +59,15 @@ export function closeProviders(
       context.unobservable!(
         "Model replay: the agent called the original model, which would have reached the provider. Use the model passed to your function",
       );
+  const refuse = (): never =>
+    context.unobservable!(
+      "Model replay: network access, which could reach a model provider. Mock the tool that needs it, or turn off what sends it",
+    );
   const open = globalThis.fetch;
   globalThis.fetch = async (input, init) =>
     String(input instanceof Request ? input.url : input).startsWith("data:")
       ? open(input, init)
-      : context.unobservable!(
-          "Model replay: network access, which could reach a model provider. Mock the tool that needs it, or turn off what sends it",
-        );
+      : refuse();
+  for (const key of dispatchers)
+    (globalThis as any)[key] = { dispatch: refuse };
 }
