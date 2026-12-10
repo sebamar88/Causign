@@ -113,6 +113,10 @@ export async function main(
         : undefined;
     const configPath = resolve(cwd, configName),
       configDirectory = dirname(configPath);
+    if (!existsSync(configPath))
+      throw new Error(
+        `No configuration at ${configPath}. Run causign init, or pass --config path`,
+      );
     const config = structuredClone(
       validateConfig((await importUserModule(configPath)).default),
     );

@@ -99,3 +99,12 @@ it("prints its version", async () => {
   for (const flag of ["--version", "-v"])
     expect(await run(flag)).toEqual({ code: 0, out: `${version}\n` });
 });
+
+it("says what to do when there is no configuration", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "causign empty "));
+  let out = "";
+  const write = (message: string) => void (out += message);
+  expect(await main(["run"], { cwd, stdout: write, stderr: write })).toBe(2);
+  expect(out).toContain("causign init");
+  expect(out).not.toContain("Cannot find module");
+});

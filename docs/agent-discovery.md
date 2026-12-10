@@ -5,8 +5,8 @@ Discovery answers **what definitions are present**. An execution adapter answers
 separate checks: finding an agent does not prove that it is executable,
 authenticated or compatible with a security assertion.
 
-This feature is a preview. It is not in the 0.1.0 CLI. To run it from a
-repository checkout, build and invoke the CLI with an absolute path:
+This feature is a preview. `causign discover` runs it. To run it from a
+repository checkout instead, build and invoke the CLI with an absolute path:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -18,11 +18,11 @@ On Windows, quote the absolute CLI path when it contains spaces. For your WSL
 Claude directory, discovery from Windows accepts the explicit UNC source:
 
 ```powershell
-node .\packages\cli\dist\bin.js discover --path '\\wsl.localhost\Ubuntu-26.04\home\sebamar88\.claude\agents' --discoverer causign/claude-agents --json
+node .\packages\cli\dist\bin.js discover --path '\\wsl.localhost\Ubuntu-26.04\home\<user>\.claude\agents' --discoverer causign/claude-agents --json
 ```
 
 Execution is configured separately with `{kind:'wsl', distro:'Ubuntu-26.04',
-cwd:'/home/sebamar88/project', command:'/home/sebamar88/.local/bin/claude'}`.
+cwd:'/home/<user>/project', command:'/home/<user>/.local/bin/claude'}`.
 A UNC source is never passed as a Linux working directory.
 
 ## Built-in recognition

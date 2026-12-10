@@ -163,7 +163,11 @@ async function startupDiagnostics(
   return [
     {
       kind: "setup-error",
-      message: `${message} (command: ${command}; ${status})`,
+      message: `${message} (command: ${command}; ${status})${
+        message === "Disconnected during handshake"
+          ? ". An agent must speak causign/1 on stdio, for example through serveAgent"
+          : ""
+      }`,
     },
     ...(stderr?.totalBytes
       ? [
