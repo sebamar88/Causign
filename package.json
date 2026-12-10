@@ -22,13 +22,13 @@
     "@causign/adapter-vercel": "workspace:*",
     "@causign/sdk": "workspace:*",
     "@types/node": "24.10.0",
-    "@vitest/coverage-v8": "3.2.4",
+    "@vitest/coverage-v8": "4.1.12",
     "ai": "7.0.127",
     "json-schema-to-typescript": "15.0.4",
     "oxlint": "1.86.0",
     "prettier": "3.9.9",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "4.1.12"
   },
   "engines": {
     "node": ">=22"

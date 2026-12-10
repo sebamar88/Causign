@@ -5,3 +5,8 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - "@ai-sdk/gateway@4.0.103"
   - ai@7.0.127
+overrides:
+  # Patched releases of transitive development dependencies.
+  "vite@>=7.0.0 <7.3.7": "^7.3.7"
+  "source-map-js@<1.2.2": "^1.2.2"
+  "zod@>=4.0.0 <4.6.6": "^4.6.6"
