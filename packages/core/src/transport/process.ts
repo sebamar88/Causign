@@ -137,7 +137,19 @@ export function openProcess(
     env: childEnvironment(agent),
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
+    // On POSIX the agent leads its own process group, so that what it starts
+    // can be ended with it. The runner then owns delivery of interruptions.
+    detached: process.platform !== "win32",
   });
+  // Signals the agent and every descendant still in its group.
+  const killGroup = (signal: NodeJS.Signals) => {
+    try {
+      process.kill(-child.pid!, signal);
+    } catch {
+      // Not a group leader, as in tests with a fake child, or nothing left.
+      child.kill(signal);
+    }
+  };
   const output = child.stdout;
   // Keep readable mode active even while yielding to the consumer. Node resumes
   // child stdio on exit; a persistent readable listener prevents that auto-drain
@@ -164,6 +176,13 @@ export function openProcess(
     });
     child.once("close", (code, signal) => {
       ended = true;
+      // Descendants that outlived the agent without holding its pipes.
+      if (process.platform !== "win32" && child.pid)
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {
+          // The group is empty.
+        }
       exit = {
         code,
         signal,
@@ -206,9 +225,9 @@ export function openProcess(
           killer.kill();
         }, 250);
       } else {
-        child.kill("SIGTERM");
+        killGroup("SIGTERM");
         fallback = setTimeout(() => {
-          if (!ended) child.kill("SIGKILL");
+          if (!ended) killGroup("SIGKILL");
         }, 250);
       }
     }, limits.terminationGraceMs);

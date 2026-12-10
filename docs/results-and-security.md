@@ -149,6 +149,12 @@ scenario is not a `PASS`. An agent that has not exited within
 | `agent-exit`        | It exited with an error or a signal after the run   |
 | `output-not-closed` | Its output stayed open, for example held by a child |
 
+On Linux and macOS the agent runs in its own process group, and whatever is
+still in that group when the run ends is terminated. On Windows only the tree of
+a still running agent can be ended: a child of an agent that exited by itself
+survives. A descendant that starts its own group or session escapes both. If the
+runner itself is killed, an agent learns of it only from its closed input.
+
 The last three do not change the status. The `serveAgent` redirect of
 `console.log` to stderr stays in place after it returns.
 
