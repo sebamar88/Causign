@@ -75,7 +75,7 @@ Compare expected and observed JSON, read the recorded failure reason, and jump
 to the trace event behind an assertion. History, status filters, and lifecycle
 evidence help you investigate a failure without reading raw artifact files.
 
-![Causign local failure report](docs/images/local-report.png)
+![Causign local failure report](docs/images/report-approval.png)
 
 | 🧪 Tests                             | 📊 Evals                                            | 🔍 Evidence                                             |
 | ------------------------------------ | --------------------------------------------------- | ------------------------------------------------------- |
