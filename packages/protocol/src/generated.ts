@@ -224,6 +224,25 @@ export interface ScenarioDefinition {
   approvalDecisions?: ApprovalDecision[];
   assertions: AssertionDefinition[];
   requirements: string[];
+  /**
+   * @minItems 1
+   */
+  expectedProviderFailures?: [
+    (
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    ),
+    ...(
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    )[]
+  ];
   unmockedTools?: "reject" | "allow";
   timeoutMs: number;
   skipReason?: string;
@@ -544,6 +563,25 @@ export interface RunPlan {
   requirements: string[];
   interceptions: ToolMock[];
   approvalDecisions: ApprovalDecision[];
+  /**
+   * @minItems 1
+   */
+  expectedProviderFailures?: [
+    (
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    ),
+    ...(
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    )[]
+  ];
   unmockedTools?: "reject" | "allow";
   assertions: AssertionDefinition[];
   limits: ExecutionLimits;
@@ -696,6 +734,13 @@ export interface RunStart {
     interceptions: ToolMock[];
     approvalDecisions: ApprovalDecision[];
     models?: ModelControl;
+    expectedProviderFailures?: (
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    )[];
     limits: ExecutionLimits;
   };
   runId: string;
@@ -1176,6 +1221,13 @@ export interface RunStart {
     interceptions: ToolMock[];
     approvalDecisions: ApprovalDecision[];
     models?: ModelControl;
+    expectedProviderFailures?: (
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    )[];
     limits: ExecutionLimits;
   };
   runId: string;

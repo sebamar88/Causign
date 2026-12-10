@@ -409,6 +409,19 @@
               }
             },
             "models": { "$ref": "#/definitions/ModelControl" },
+            "expectedProviderFailures": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "provider-unavailable",
+                  "provider-rate-limited",
+                  "provider-authentication",
+                  "provider-timeout",
+                  "provider-error"
+                ],
+                "type": "string"
+              }
+            },
             "limits": {
               "$ref": "https://causign.dev/schemas/scenario.schema.json#/definitions/ExecutionLimits"
             }

@@ -15,6 +15,7 @@ export const knownCapabilities: ReadonlySet<string> = new Set([
   "control.cancel",
   "control.approvals",
   "control.modelReplay",
+  "control.providerFailures",
   "intercept.tools",
   "intercept.all",
 ]);
@@ -51,13 +52,14 @@ export function negotiate(
         reason: `${capability} requires ${dependencies.join(", ")}`,
       };
   }
-  // observe.approvalBinding and control.modelReplay only count when required, so plans that do not need
+  // observe.approvalBinding and the optional controls only count when required, so plans that do not need
   // it replay against adapters with or without it.
   const capabilities = [...advertised].filter(
     (capability) =>
       knownCapabilities.has(capability) &&
       ((capability !== "observe.approvalBinding" &&
-        capability !== "control.modelReplay") ||
+        capability !== "control.modelReplay" &&
+        capability !== "control.providerFailures") ||
         required.includes(capability)),
   );
   // @causign/adapter-vercel 0.1.1 claims to observe tool requests but omits the

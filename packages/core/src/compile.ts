@@ -135,6 +135,10 @@ export function prepareScenario(
     ];
   }
   if (definition.mocks.length) requirements.add("intercept.tools");
+  if (definition.expectedProviderFailures) {
+    requirements.add("observe.modelCalls");
+    requirements.add("control.providerFailures");
+  }
   // Declaring mocks states that tools must not run unsupervised, so a mistyped
   // or missing mock blocks the call. Mock-free scenarios keep running real tools
   // unless they opt in.
@@ -201,6 +205,13 @@ export function negotiateScenario(
       requirements: [...prepared.requirements],
       interceptions: structuredClone(prepared.definition.mocks),
       unmockedTools: prepared.definition.unmockedTools,
+      ...(prepared.definition.expectedProviderFailures
+        ? {
+            expectedProviderFailures: [
+              ...prepared.definition.expectedProviderFailures,
+            ],
+          }
+        : {}),
       approvalDecisions: structuredClone(
         prepared.definition.approvalDecisions ?? [],
       ),

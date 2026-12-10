@@ -529,6 +529,9 @@ async function executeConfigured(
         approvalDecisions: plan.approvalDecisions,
         limits: plan.limits,
         ...(models ? { models } : {}),
+        ...(plan.expectedProviderFailures
+          ? { expectedProviderFailures: plan.expectedProviderFailures }
+          : {}),
       },
     });
     while (true) {
@@ -742,6 +745,24 @@ async function executeConfigured(
       message: connection.stderr.text,
       truncated: connection.stderr.truncated,
     });
+  // Without the failure under test, nothing about degradation was shown.
+  if (
+    plan.expectedProviderFailures &&
+    trace.completeness === "complete" &&
+    !trace.events.some(
+      ({ message }) =>
+        message.type === "model.failed" &&
+        (plan.expectedProviderFailures as string[]).includes(
+          message.payload.error.code ?? "",
+        ),
+    )
+  ) {
+    error = true;
+    collector.diagnostic({
+      kind: "expected-failure-not-observed",
+      message: `The scenario expects a provider failure (${plan.expectedProviderFailures.join(", ")}) and none occurred`,
+    });
+  }
   const replayed = !!options.models && "replay" in options.models;
   if (options.models && "record" in options.models)
     options.models.record(plan.scenarioId, recordedCalls(trace, secrets));

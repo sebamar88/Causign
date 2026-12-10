@@ -48,6 +48,9 @@ export function createVercelHandler(
       part: (part) => ledger.add(part),
       finished: (reason) => ledger.finished(reason),
     });
+    /** The scenario tests how the agent behaves under this failure. */
+    const expected = (error: unknown) =>
+      context.expectedProviderFailures?.includes(providerFailure(error).code);
     let output: unknown;
     try {
       output = await run({
@@ -67,7 +70,8 @@ export function createVercelHandler(
       });
     } catch (error) {
       const failure = observed.failure();
-      if (failure && !context.signal.aborted)
+      // A declared failure that escapes is the agent not handling it.
+      if (failure && !context.signal.aborted && !expected(failure.error))
         throw providerFailure(failure.error);
       throw error;
     } finally {
@@ -77,7 +81,8 @@ export function createVercelHandler(
     context.signal.throwIfAborted();
     // An application that swallows an outage still could not be judged.
     const failure = observed.failure();
-    if (failure) throw providerFailure(failure.error);
+    if (failure && !expected(failure.error))
+      throw providerFailure(failure.error);
     if (observed.openStreams())
       context.unobservable(
         "The agent returned before a model stream ended; consume streams before returning",

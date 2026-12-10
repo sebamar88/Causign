@@ -179,6 +179,32 @@ The last three do not change the status. The `serveAgent` redirect of
 A line that is not a protocol message is also searched for secrets written with
 the JSON escapes `\/` and `\uXXXX`; if one is found, the saved line is decoded.
 
+### Testing behavior under a provider failure
+
+A failed model call normally makes the scenario `ERROR`, even when the agent
+recovered with a fallback answer. From 0.3.0, not yet released, a scenario can
+declare that the failure is what it tests:
+
+```ts
+agentTest("answers from cache during an outage", {
+  agent: "support",
+  input: { question: "opening hours" },
+  expectedProviderFailures: ["provider-unavailable"],
+  assertions: [expect.output().toEqual({ reply: "cached" })],
+});
+```
+
+- A declared failure no longer turns the run into `ERROR`; it is judged by the
+  assertions. If it escapes the handler, the scenario is `FAIL`.
+- Any other failure stays `ERROR`.
+- If no declared failure occurs, the scenario is `ERROR`
+  (`expected-failure-not-observed`).
+- Causign does not inject failures or retry. Produce the failure with your own
+  test model or provider stub, or replay a recorded one. A real outage of the
+  same kind satisfies the declaration too.
+- It needs an adapter with `control.providerFailures`; `@causign/adapter-vercel`
+  has it.
+
 ## Model record and replay
 
 From 0.3.0, not yet released, for agents built with `@causign/adapter-vercel`:

@@ -32,7 +32,7 @@ const answer = {
 };
 const live = (item) => {
   appendFileSync(log, "provider called\n");
-  if (mode === "outage")
+  if (mode === "outage" || mode === "fallback")
     throw new APICallError({
       message: "overloaded",
       url: "https://provider.invalid/v1",
@@ -106,6 +106,11 @@ await sdk.serveAgent(
         const result = streamText({ ...options, onStepEnd, onError: () => {} });
         return { reply: await result.text };
       }
+      if (mode === "fallback")
+        return generateText({ ...options, onStepEnd }).then(
+          (result) => ({ reply: result.text }),
+          () => ({ reply: "cached" }),
+        );
       const result = await generateText({ ...options, onStepEnd });
       if (mode === "extraCall") await generateText(options);
       return { reply: result.text };

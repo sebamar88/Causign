@@ -32,6 +32,8 @@ export interface BridgeOptions {
   ) => Promise<"grant" | "reject">;
   controlApprovals?: boolean;
   observeApprovals?: boolean;
+  /** Set by adapters that honor `context.expectedProviderFailures`. */
+  controlProviderFailures?: boolean;
   /** Set by adapters that record and replay model responses. */
   controlModelReplay?: boolean;
 }
@@ -160,6 +162,10 @@ export async function serveAgent(
     ...(options.controlModelReplay &&
     options.observations?.includes("observe.modelCalls")
       ? ["control.modelReplay"]
+      : []),
+    ...(options.controlProviderFailures &&
+    options.observations?.includes("observe.modelCalls")
+      ? ["control.providerFailures"]
       : []),
   ];
   // Evidence for one value. A quarter of the output buffer leaves room for
@@ -465,6 +471,11 @@ export async function serveAgent(
     const context: AgentContext = {
       signal: run.abort.signal,
       ...(message.payload.models ? { models: message.payload.models } : {}),
+      ...(message.payload.expectedProviderFailures
+        ? {
+            expectedProviderFailures: message.payload.expectedProviderFailures,
+          }
+        : {}),
       diagnostic,
       rejectTool(name, input, rejection) {
         requesting("tool.requested", name);
@@ -616,13 +627,12 @@ export async function serveAgent(
       modelCompleted(op, payload) {
         event("model.completed", payload, op);
       },
-      modelFailed(op, value, call) {
-        const details = call === undefined ? {} : { "causign.call": call };
-        event(
-          "model.failed",
-          { error: { ...error(value), ...(call ? { details } : {}) } },
-          op,
-        );
+      modelFailed(op, value, { code, call } = {}) {
+        const extra = {
+          ...(code ? { code } : {}),
+          ...(call ? { details: { "causign.call": call } } : {}),
+        };
+        event("model.failed", { error: { ...error(value), ...extra } }, op);
       },
       reportUsage(value) {
         active();

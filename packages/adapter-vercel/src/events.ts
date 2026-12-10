@@ -1,5 +1,5 @@
 import { wrapLanguageModel } from "ai";
-import type { AgentContext } from "@causign/sdk";
+import { providerFailure, type AgentContext } from "@causign/sdk";
 import type { JsonValue, Usage } from "@causign/protocol";
 import {
   recorded,
@@ -65,9 +65,10 @@ export function observeModel(
   const fail = (operation: string, error: unknown) => {
     failed = { error };
     if (context.signal.aborted) return;
-    const call = callOf(operation, { error: recordedError(error) });
-    if (call) context.modelFailed(operation, message(error), call);
-    else context.modelFailed(operation, message(error));
+    context.modelFailed(operation, message(error), {
+      code: providerFailure(error).code,
+      call: callOf(operation, { error: recordedError(error) }),
+    });
   };
   /** The recorded answer to this request. Never calls the provider: a request
    * that was not recorded ends the run. */
