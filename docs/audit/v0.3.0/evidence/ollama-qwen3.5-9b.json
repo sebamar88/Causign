@@ -1,0 +1,54 @@
+{
+  "provider": "ollama",
+  "model": "qwen3.5:9b",
+  "date": "2026-12-10T18:54:58.851Z",
+  "node": "v26.13.1",
+  "build": "sha256:36399193faec87cb3361414e55fb7e84ae548423d1b5d37b0faa80383b18575c",
+  "report": [
+    {
+      "name": "tool call",
+      "status": "PASS",
+      "oracle": "agrees",
+      "diagnostics": [],
+      "replay": "PASS",
+      "replayEquivalent": true
+    },
+    {
+      "name": "two tool calls",
+      "status": "PASS",
+      "oracle": "agrees",
+      "diagnostics": [],
+      "replay": "PASS",
+      "replayEquivalent": true
+    },
+    {
+      "name": "no tool call",
+      "status": "PASS",
+      "oracle": "agrees",
+      "diagnostics": [],
+      "replay": "PASS",
+      "replayEquivalent": true
+    },
+    {
+      "name": "structured output",
+      "status": "FAIL",
+      "oracle": "agrees",
+      "diagnostics": [
+        "agent-failure: No object generated: could not parse the response."
+      ],
+      "replay": "FAIL",
+      "replayEquivalent": true
+    },
+    {
+      "name": "stream",
+      "status": "NOT RUN",
+      "reason": "no streaming"
+    },
+    {
+      "name": "provider unreachable",
+      "status": "ERROR",
+      "oracle": "agrees",
+      "diagnostics": ["provider-unavailable: fetch failed"]
+    }
+  ]
+}
