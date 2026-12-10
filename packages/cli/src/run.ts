@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { runSuite, type RunOptions, type SuiteResult } from "@causign/core";
+import { runSuite, type SuiteOptions, type SuiteResult } from "@causign/core";
 import type { ScenarioDefinition, CausignConfig } from "@causign/protocol";
 import {
   artifactPaths,
@@ -12,7 +12,7 @@ export async function runDefinitions(
   definitions: ScenarioDefinition[],
   config: CausignConfig,
   outputDirectory: string,
-  options: RunOptions = {},
+  options: SuiteOptions = {},
 ): Promise<{
   suite: SuiteResult;
   paths: ArtifactPaths;

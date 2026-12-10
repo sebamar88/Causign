@@ -22,7 +22,7 @@ export interface CliIO {
   signal?: AbortSignal;
 }
 const help =
-  "Usage: causign init | discover --path root [--discoverer id] [--plugins manifest.json] [--json] | discover --source id --plugins manifest.json [--json] | inspect [files/globs] [--config path] | run [files/globs] [--config path] [--verbose] [--output-dir path] [--open] | report [--output-dir path] [--port number] [--no-open]";
+  "Usage: causign init | discover --path root [--discoverer id] [--plugins manifest.json] [--json] | discover --source id --plugins manifest.json [--json] | inspect [files/globs] [--config path] | run [files/globs] [--config path] [--verbose] [--output-dir path] [--open] [--allow-all-skipped] | report [--output-dir path] [--port number] [--no-open]";
 export interface CliServices {
   viewReport?: typeof viewReport;
 }
@@ -55,7 +55,8 @@ export async function main(
     let configName = "causign.config.ts",
       output = ".causign/results",
       verbose = false,
-      open = false;
+      open = false,
+      allowAllSkipped = false;
     const filters: string[] = [];
     for (let index = 0; index < args.length; index++) {
       const arg = args[index];
@@ -67,6 +68,8 @@ export async function main(
         else output = value;
       } else if (arg === "--verbose") verbose = true;
       else if (arg === "--open" && command === "run") open = true;
+      else if (arg === "--allow-all-skipped" && command === "run")
+        allowAllSkipped = true;
       else if (arg.startsWith("-")) throw new Error(`Unknown option ${arg}`);
       else filters.push(arg);
     }
@@ -100,6 +103,7 @@ export async function main(
       resolve(cwd, output),
       {
         signal: io.signal,
+        allowAllSkipped,
         evaluatorModuleLoader: async (specifier) => {
           const path = specifier.startsWith("file:")
             ? fileURLToPath(specifier)

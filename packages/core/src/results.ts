@@ -19,10 +19,13 @@ export function scenarioStatus(
 export function suiteExitCode(
   results: ScenarioResult[],
   interrupted = false,
+  allowAllSkipped = false,
 ): number {
   if (interrupted) return 130;
   if (!results.length || results.some((r) => r.status === "ERROR")) return 2;
   if (results.some((r) => r.status === "INCOMPATIBLE")) return 3;
   if (results.some((r) => r.status === "FAIL")) return 1;
+  // Nothing was judged, so success would say nothing about the agent.
+  if (!allowAllSkipped && results.every((r) => r.status === "SKIP")) return 2;
   return 0;
 }

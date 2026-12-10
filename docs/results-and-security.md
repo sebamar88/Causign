@@ -59,6 +59,11 @@ Assertions use PASS, FAIL, ERROR and NOT_EVALUATED. Suite severity is ERROR (2) 
 INCOMPATIBLE (3) > FAIL (1) > PASS/SKIP (0). Explicit user interruption returns
 130; empty suites are ERROR.
 
+From 0.3.0, not yet released, a suite in which **every** scenario is skipped exits
+2 with the diagnostic `all-skipped`: nothing was verified. Pass
+`--allow-all-skipped`, or `allowAllSkipped: true` to `runSuite`, when that is
+intended.
+
 ```mermaid
 flowchart TD
     A[Scenario] --> B{Capabilities available?}

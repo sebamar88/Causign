@@ -328,6 +328,29 @@ describe("execution", () => {
   });
   it("empty suite is an error", async () =>
     expect((await runSuite([], config, {})).exitCode).toBe(2));
+  it("a suite where every scenario is skipped is not a success", async () => {
+    const skipped = { ...def, skipReason: "later" };
+    const suite = await runSuite([skipped], config, {});
+    expect(suite.exitCode).toBe(2);
+    expect(suite.diagnostics.map((d) => d.kind)).toEqual(["all-skipped"]);
+    const allowed = await runSuite([skipped], config, {
+      allowAllSkipped: true,
+    });
+    expect(allowed.exitCode).toBe(0);
+    expect(allowed.diagnostics).toEqual([]);
+    expect(
+      (await runSuite([], config, { allowAllSkipped: true })).exitCode,
+    ).toBe(2);
+  });
+  it("one judged scenario is enough for skips to pass", async () => {
+    const suite = await runSuite(
+      [def, { ...def, id: "b", skipReason: "later" }],
+      config,
+      { connectionFactory: () => fixture([]) },
+    );
+    expect(suite.exitCode).toBe(0);
+    expect(suite.diagnostics).toEqual([]);
+  });
   it("uses severity precedence", () => {
     const result = (status: any) => ({
       schemaVersion: "1" as const,

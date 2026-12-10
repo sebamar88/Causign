@@ -15,10 +15,14 @@ export interface SuiteResult {
   exitCode: number;
   interrupted: boolean;
 }
+export interface SuiteOptions extends RunOptions {
+  /** Exit 0 for a suite in which every scenario was skipped. */
+  allowAllSkipped?: boolean;
+}
 export async function runSuite(
   defs: ScenarioDefinition[],
   config: CausignConfig,
-  options: RunOptions = {},
+  options: SuiteOptions = {},
 ): Promise<SuiteResult> {
   validateScenarioCollection(defs);
   for (const def of defs) prepareScenario(def, config);
@@ -32,11 +36,22 @@ export async function runSuite(
     if (options.signal?.aborted) break;
   }
   const interrupted = options.signal?.aborted ?? false;
+  if (
+    !interrupted &&
+    !options.allowAllSkipped &&
+    results.length &&
+    results.every((r) => r.status === "SKIP")
+  )
+    diagnostics.push({
+      kind: "all-skipped",
+      message:
+        "Every scenario was skipped, so nothing was verified. Remove a skipReason, or pass --allow-all-skipped (allowAllSkipped) if this is intended",
+    });
   return {
     schemaVersion: "1",
     results,
     diagnostics,
-    exitCode: suiteExitCode(results, interrupted),
+    exitCode: suiteExitCode(results, interrupted, options.allowAllSkipped),
     interrupted,
   };
 }
