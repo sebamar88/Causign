@@ -121,3 +121,40 @@ it("finds an unusable recording path before calling the model", async () => {
   expect((await run("run", "--record-model", "taken/m.json")).code).toBe(2);
   await expect(readFile(join(cwd, "provider.log"))).rejects.toThrow("ENOENT");
 });
+
+it("says a replay happened only when one did", async () => {
+  const { run } = await project();
+  expect((await run("run", "--record-model", "m.json")).code).toBe(0);
+  const skipped = await project({ skipReason: "later" });
+  const replay = await skipped.run(
+    "run",
+    "--allow-all-skipped",
+    "--replay-model",
+    join((await project()).cwd, "none.json"),
+  );
+  expect(replay.code).toBe(2);
+  expect(replay.out).toContain("none.json");
+});
+
+it("writes no recording when nothing was recorded", async () => {
+  const { cwd, run } = await project({ skipReason: "later" });
+  const done = await run(
+    "run",
+    "--allow-all-skipped",
+    "--record-model",
+    "m.json",
+  );
+  expect(done.out).toContain("No recording written");
+  await expect(readFile(join(cwd, "m.json"))).rejects.toThrow("ENOENT");
+});
+
+it.each([
+  ["scenarios", { scenarios: null }],
+  ["calls", { scenarios: { s: { complete: true, calls: "no" } } }],
+])("names what is wrong with the %s of a recording", async (part, body) => {
+  const { parseRecording, createRecording } = await import("@causign/core");
+  const text = JSON.stringify(
+    createRecording((body as any).scenarios as never),
+  );
+  expect(() => parseRecording(text)).toThrow(part);
+});

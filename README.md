@@ -261,11 +261,14 @@ A request records intent; `tool.started` records real execution. A mock never pr
 
 | Result       | Exit | Meaning                                                    |
 | ------------ | ---: | ---------------------------------------------------------- |
-| PASS / SKIP  |    0 | Declared assertions passed, or explicit skip               |
+| PASS / SKIP  |    0 | Assertions passed; skips beside a judged scenario          |
 | FAIL         |    1 | Recorded behavior violated a contract, or the agent threw  |
 | ERROR        |    2 | The run could not be judged: provider, protocol, evaluator |
 | INCOMPATIBLE |    3 | Required capability or protocol unavailable                |
 | Interrupted  |  130 | Explicit user interruption                                 |
+
+A suite in which every scenario is skipped exits 2 from 0.3.0, not yet
+released, unless `--allow-all-skipped` is passed.
 
 A PASS means the declared assertions passed within the observable execution
 boundary. It does not guarantee agent safety, factual accuracy or complete

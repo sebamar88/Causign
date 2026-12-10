@@ -42,7 +42,11 @@ export async function runSuite(
     if (options.signal?.aborted) break;
   }
   const interrupted = options.signal?.aborted ?? false;
-  if (options.models && "replay" in options.models)
+  if (
+    results.some(
+      (result) => result.metadata?.["causign.modelResponses"] === "replayed",
+    )
+  )
     diagnostics.push({
       kind: "model-replay",
       message:

@@ -264,10 +264,19 @@ judge latency: a latency assertion is `ERROR`.
 
 Limits:
 
-- Only calls made through the instrumented model are replayed. A call through
-  the model object you passed to the adapter ends the run as `ERROR`. Another
-  model object, tools, evaluators and any other client in the agent can still
-  reach the network; mock tools that have external effects.
+- Only calls made through the instrumented model are recorded and replayed. A
+  call that the AI SDK makes through any other model ends the run as `ERROR`,
+  while recording and while replaying. A call that replaces or disables the AI
+  SDK's telemetry is not seen by this check.
+- During a replay, `fetch` works only inside a tool. Application code that uses
+  it elsewhere, for example to retrieve documents, ends the run as `ERROR`; move
+  that work into a tool. Clients that do not use `fetch`, and tools themselves,
+  still reach the network; mock tools that have external effects.
+- A replayed provider error carries its name, message, status, code, response
+  body, `data`, causes, and the `retry-after`, `x-should-retry` and
+  `x-ratelimit-*` headers. Other headers, and the headers of successful
+  responses, are not recorded, and neither is timing.
+- Recorded responses of one scenario must fit one protocol frame (768 KiB).
 - A prompt that holds the time, a random id or other changing data never matches
   again.
 - A recording holds model responses in clear text apart from redaction, and an

@@ -73,6 +73,19 @@ export function environmentSecrets(
   ]);
 }
 
+/** Both sets apply: rules passed as options never replace declared ones. */
+export function mergeRules(
+  ...sets: (RedactionRules | undefined)[]
+): RedactionRules | undefined {
+  const present = sets.filter((rules) => rules !== undefined);
+  if (present.length < 2) return present[0];
+  const merged: Record<string, string[]> = {};
+  for (const rules of present)
+    for (const [kind, list] of Object.entries(rules))
+      merged[kind] = [...new Set([...(merged[kind] ?? []), ...list])];
+  return merged;
+}
+
 /** Rules can also arrive as options, which no schema has checked. */
 export function checkRules(rules: RedactionRules | undefined): void {
   if (rules)
@@ -188,10 +201,10 @@ export function redactRaw(
   secrets: readonly string[],
   truncated = false,
 ): string {
-  const literal = redactText(text, secrets, truncated);
-  const decoded = unescaped(literal);
+  // Decoded first: a cut token can match the literal text and leave its tail.
+  const decoded = unescaped(text);
   const found = redactText(decoded, secrets, truncated);
-  return found === decoded ? literal : found;
+  return found === decoded ? redactText(text, secrets, truncated) : found;
 }
 
 export function redactDeep<T>(value: T, secrets: readonly string[]): T {
@@ -436,15 +449,17 @@ export function redactResult(
   if (!secrets.length) return result;
   return {
     ...result,
-    ...(result.metadata?.["causign.models"]
+    // The adapter and its models name themselves.
+    ...(result.metadata
       ? {
-          metadata: {
-            ...result.metadata,
-            "causign.models": redactDeep(
-              result.metadata["causign.models"],
-              secrets,
-            ),
-          },
+          metadata: Object.fromEntries(
+            Object.entries(result.metadata).map(([key, value]) => [
+              key,
+              key === "causign.adapter" || key === "causign.models"
+                ? redactDeep(value, secrets)
+                : value,
+            ]),
+          ),
         }
       : {}),
     assertions: result.assertions.map((assertion) => {
@@ -456,6 +471,19 @@ export function redactResult(
         expected: matcher + redactText(data, secrets),
         observed: redactText(assertion.observed, secrets),
         reason: redactText(assertion.reason, secrets),
+        evidence: assertion.evidence.map((item) =>
+          item.kind === "evaluator"
+            ? {
+                ...item,
+                ...(item.provider
+                  ? { provider: redactText(item.provider, secrets) }
+                  : {}),
+                ...(item.model
+                  ? { model: redactText(item.model, secrets) }
+                  : {}),
+              }
+            : item,
+        ),
       };
     }),
     diagnostics: result.diagnostics.map((item) =>

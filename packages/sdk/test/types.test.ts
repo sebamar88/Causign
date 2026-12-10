@@ -33,6 +33,7 @@ expect.output().not.toEqual(1);
 expect.run().not.toHaveLatencyLessThan(1);`),
   ).toEqual([]);
   for (const misspelled of [
+    `expect.tool("a").not.toHaveBeenApprovedBeforeExecution();`,
     `expect.tool("a").not.toHaveBeenExecutd();`,
     `expect.approval().not.toHaveBeenGrantd();`,
     `expect.output().not.toEqul(1);`,

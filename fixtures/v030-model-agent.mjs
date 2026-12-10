@@ -39,11 +39,33 @@ const apiError = (statusCode) =>
     statusCode,
     isRetryable: false,
   });
+// What the AI SDK throws when the provider cannot be reached.
+const unreachable = () =>
+  new APICallError({
+    message: "Cannot connect to API: fetch failed",
+    url: "https://provider.invalid/v1",
+    requestBodyValues: {},
+    cause: new TypeError("fetch failed", {
+      cause: Object.assign(new Error("refused"), { code: "ECONNREFUSED" }),
+    }),
+  });
 const live = (item) => {
   appendFileSync(log, "provider called\n");
+  if (mode === "unreachable") throw unreachable();
+  if (mode === "quota")
+    throw new APICallError({
+      message: "too many requests",
+      url: "https://provider.invalid/v1",
+      requestBodyValues: {},
+      statusCode: 429,
+      responseBody: '{"error":"insufficient_quota"}',
+      responseHeaders: { "retry-after": "7", "set-cookie": "session=1" },
+      isRetryable: false,
+    });
+  if (mode === "big") return { type: "text", text: "x".repeat(230000) };
   if (mode === "retry" && !failures++) throw apiError(503);
   if (mode === "mixed") throw apiError(failures++ ? 503 : 401);
-  if (mode === "outage" || mode === "fallback")
+  if (["outage", "fallback", "rethrowInfra"].includes(mode))
     throw new APICallError({
       message: "overloaded",
       url: "https://provider.invalid/v1",
@@ -114,10 +136,28 @@ const tools = {
       type: "object",
       properties: { id: { type: "number" } },
     }),
-    execute: async ({ id }) => `record ${id}`,
+    execute: async ({ id }) => {
+      // A tool may use the network; mock it if it has effects.
+      if (mode === "toolFetch") await (await fetch("data:,ok")).text();
+      return `record ${id}`;
+    },
   },
 };
 const original = model;
+/** Another model object, as an application builds for a side task. */
+const another = (transport) =>
+  new MockLanguageModelV4({
+    doGenerate: async () => {
+      if (transport) await fetch("data:,provider");
+      appendFileSync(log, "provider called\n");
+      return {
+        content: [{ type: "text", text: "summary" }],
+        finishReason: finishReason("stop"),
+        usage,
+        warnings: [],
+      };
+    },
+  });
 await sdk.serveAgent(
   vercel.createVercelHandler(
     { model, tools },
@@ -146,6 +186,50 @@ await sdk.serveAgent(
         await generateText({ ...options, model: original });
         return { reply: first.text };
       }
+      if (mode === "secondModel" || mode === "secondModelNoFetch") {
+        const first = await generateText({ ...options, onStepEnd });
+        await generateText({
+          model: another(mode === "secondModel"),
+          prompt: "summarize",
+          maxRetries: 0,
+        }).catch(() => {});
+        return { reply: first.text };
+      }
+      if (mode === "appFetch") {
+        await fetch("data:,application").catch(() => {});
+        return {
+          reply: (await generateText({ ...options, onStepEnd })).text,
+        };
+      }
+      if (mode === "late") {
+        const first = await generateText({ ...options, onStepEnd });
+        setImmediate(() => {
+          generateText({ ...options, model: original }).catch(() => {});
+        });
+        return { reply: first.text };
+      }
+      if (mode === "big") {
+        for (let call = 0; call < 5; call++) await generateText(options);
+        return { reply: "big" };
+      }
+      if (mode === "quota")
+        return generateText(options).then(
+          () => ({ reply: "ok" }),
+          (error) => ({
+            reply: error.responseBody?.includes("insufficient_quota")
+              ? `quota ${error.responseHeaders?.["retry-after"]}`
+              : "limited",
+          }),
+        );
+      if (mode === "unreachable")
+        return generateText(options).then(
+          () => ({ reply: "ok" }),
+          () => ({ reply: "cached" }),
+        );
+      if (mode === "rethrowInfra")
+        return generateText(options).catch((error) => {
+          throw sdk.providerFailure(error);
+        });
       if (mode === "streamFails") {
         let reply = "";
         try {

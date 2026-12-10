@@ -1,3 +1,4 @@
+import { defaultTransportLimits } from "./transport/process.js";
 import { isDeepStrictEqual } from "node:util";
 import {
   causignVersion,
@@ -28,6 +29,8 @@ export function createRecording(
 }
 export function parseRecording(text: string): Recording {
   const value = JSON.parse(text) as Recording;
+  const isObject = (item: unknown) =>
+    typeof item === "object" && item !== null && !Array.isArray(item);
   if (value?.schemaVersion !== "1")
     throw new Error("Unsupported recording schema version");
   const { integrity, ...body } = value;
@@ -35,7 +38,11 @@ export function parseRecording(text: string): Recording {
     throw new Error(
       "The recording does not match its integrity digest; it was edited or damaged. Record it again",
     );
+  if (!isObject(value.scenarios))
+    throw new Error("The recording has no scenarios object");
   for (const scenario of Object.values(value.scenarios)) {
+    if (isObject(scenario) && !Array.isArray(scenario.calls))
+      throw new Error("The recording has a scenario without a list of calls");
     if (typeof scenario?.complete !== "boolean")
       throw new Error("The recording has a scenario without a completeness");
     // Checked with the same schema that carries the calls to the agent.
@@ -91,6 +98,22 @@ export function redactCalls(
         },
   );
 }
+/** A replay receives every response in one frame, next to the input. */
+const maxRecordedBytes = defaultTransportLimits.maxFrameBytes * 0.75;
+function withinOneFrame(calls: RecordedCall[]): RecordedCall[] {
+  let bytes = 0;
+  return calls.map((call) => {
+    bytes += Buffer.byteLength(JSON.stringify(call));
+    return bytes <= maxRecordedBytes
+      ? call
+      : {
+          request: call.request,
+          kind: call.kind,
+          unreplayable: "the recorded responses are too large to replay",
+        };
+  });
+}
+
 /** The model calls of a run, in the order they started. */
 export function recordedCalls(
   trace: Trace,
@@ -109,9 +132,11 @@ export function recordedCalls(
     if (call && "operationId" in message)
       outcomes.set(message.operationId, call as unknown as RecordedCall);
   }
-  const calls = redactCalls(
-    [...outcomes.values()].flatMap((call) => (call ? [call] : [])),
-    secrets,
+  const calls = withinOneFrame(
+    redactCalls(
+      [...outcomes.values()].flatMap((call) => (call ? [call] : [])),
+      secrets,
+    ),
   );
   // A run that ended on a provider failure ran as far as it could.
   const finished = trace.events.some(

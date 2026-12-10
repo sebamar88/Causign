@@ -32,6 +32,16 @@ const help =
 export interface CliServices {
   viewReport?: typeof viewReport;
 }
+async function readRecording(path: string) {
+  try {
+    return parseRecording(await readFile(path, "utf8"));
+  } catch (error) {
+    throw new Error(
+      `Cannot use the recording ${path}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 /** Written aside and renamed, so the file is never seen half written. */
 async function writeRecording(path: string, text: string): Promise<void> {
   const partial = `${path}.${process.pid}.tmp`;
@@ -125,7 +135,7 @@ export async function main(
           },
         }
       : replayPath
-        ? { replay: parseRecording(await readFile(replayPath, "utf8")) }
+        ? { replay: await readRecording(replayPath) }
         : undefined;
     const configPath = resolve(cwd, configName),
       configDirectory = dirname(configPath);
@@ -171,17 +181,22 @@ export async function main(
       },
     );
     io.stdout(reportConsole(result.suite, { verbose }));
-    if (recordPath) {
+    if (recordPath && !scenarios.size)
+      io.stdout("No model calls were recorded. No recording written");
+    else if (recordPath) {
       // A later scenario may have revealed a value an earlier one recorded.
       for (const one of scenarios.values())
         one.calls = redactCalls(one.calls, [...learned]);
       const recording = createRecording(Object.fromEntries(scenarios));
       await writeRecording(recordPath, JSON.stringify(recording, null, 2));
-      const incomplete = [...scenarios]
-        .filter(([, one]) => !one.complete)
-        .map(([id]) => id);
+      const unusable = definitions
+        .map(({ id }) => id)
+        .filter((id) => {
+          const one = scenarios.get(id);
+          return !one?.complete || one.calls.some((call) => call.unreplayable);
+        });
       io.stdout(
-        `Model recording: ${recordPath}${incomplete.length ? `\nIncomplete, cannot be replayed: ${incomplete.join(", ")}` : ""}`,
+        `Model recording: ${recordPath}${unusable.length ? `\nCannot be replayed: ${unusable.join(", ")}` : ""}`,
       );
     }
     if (result.artifactsWritten)

@@ -67,6 +67,10 @@ describe("expected provider failures", () => {
     const result = await run("outage", ["provider-unavailable"]);
     expect(result.status).toBe("FAIL");
   });
+  it("is FAIL when the agent rethrows the declared failure", async () => {
+    const result = await run("rethrowInfra", ["provider-unavailable"]);
+    expect(result.status).toBe("FAIL");
+  });
   it("stays ERROR when another, undeclared failure also happened", async () => {
     const result = await run("mixed", ["provider-unavailable"]);
     expect(result.status).toBe("ERROR");

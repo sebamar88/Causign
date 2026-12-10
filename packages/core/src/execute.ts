@@ -55,6 +55,7 @@ import {
   ruleSecrets,
   learnSecrets,
   checkRules,
+  mergeRules,
 } from "./redact.js";
 import { scenarioStatus } from "./results.js";
 import { buildId, fingerprint, modelsOf } from "./identity.js";
@@ -267,7 +268,10 @@ export async function runScenario(
 ): Promise<ScenarioResult> {
   // Filled as soon as the agent is resolved; applied at the single exit.
   const secrets: string[] = [];
-  options = { ...options, redaction: config.redaction ?? options.redaction };
+  options = {
+    ...options,
+    redaction: mergeRules(config.redaction, options.redaction),
+  };
   const result = await runScenarioWith(def, config, options, secrets);
   options.onSecrets?.(secrets);
   return stamped(redactResult(result, secrets));
@@ -792,6 +796,22 @@ async function executeConfigured(
       ),
       truncated: connection.stderr.truncated,
     });
+  // An adapter that took the recording and called the provider anyway.
+  if (
+    options.models &&
+    "replay" in options.models &&
+    trace.events.some(
+      ({ message }) =>
+        message.type === "model.started" &&
+        message.payload.metadata?.["causign.replayed"] !== true,
+    )
+  ) {
+    error = true;
+    collector.diagnostic({
+      kind: "replay-not-honored",
+      message: "The adapter made a model call that was not replayed",
+    });
+  }
   // A run that went on after a failed model call is judged by its assertions,
   // but the failure must not vanish from the result.
   if (

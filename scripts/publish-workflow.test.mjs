@@ -57,7 +57,9 @@ describe("lockstep versions", () => {
     ]) {
       const text = await readFile(file, "utf8");
       const announced = [
-        ...text.matchAll(/[Vv]ersion(?::| \?\?| =) "(\d+\.\d+\.\d+)"/g),
+        ...text.matchAll(
+          /[Vv]ersion(?::| \?\?| =) "(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"/g,
+        ),
       ];
       expect(announced.length, file).toBeGreaterThan(0);
       for (const [, version] of announced) found.set(file, version);

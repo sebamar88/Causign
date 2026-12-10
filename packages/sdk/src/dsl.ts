@@ -81,8 +81,13 @@ const argumentsOf = ({
     : { input, match: exact ? ("exact" as const) : ("partial" as const) };
 type Matcher = (match?: ToolMatch) => AssertionDefinition;
 // Named so that the type after `.not` is not inferred as `any`.
+/** An approval requirement cannot be negated, so `.not` does not offer it. */
+export type NegatedToolExpectation = Omit<
+  ToolExpectation,
+  "not" | "toHaveBeenApprovedBeforeExecution"
+> & { readonly not: ToolExpectation };
 export interface ToolExpectation {
-  readonly not: ToolExpectation;
+  readonly not: NegatedToolExpectation;
   toHaveBeenRequested: Matcher;
   toHaveBeenExecuted: Matcher;
   toHaveBeenCompleted: Matcher;
@@ -146,8 +151,9 @@ function tool(name: string, negated = false): ToolExpectation {
       );
     };
   return {
+    // The approval matcher still exists here and throws; the type hides it.
     get not() {
-      return tool(name, !negated);
+      return tool(name, !negated) as unknown as NegatedToolExpectation;
     },
     toHaveBeenRequested: matcher("requested"),
     toHaveBeenExecuted: matcher("executed"),

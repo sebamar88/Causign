@@ -21,6 +21,7 @@ async function execute(
   mode: string,
   replay?: Recording,
   assertions: unknown[] = [contract.tool("lookup").toHaveBeenCompleted()],
+  expectedProviderFailures?: string[],
 ) {
   rmSync(log, { force: true });
   const scenarios: Parameters<typeof createRecording>[0] = {};
@@ -29,7 +30,12 @@ async function execute(
       agentTest("scenario", {
         agent: "a",
         input: { question: "q" },
-        assertions: assertions as never,
+        assertions: (assertions.length
+          ? assertions
+          : [contract.run().not.toHaveCostLessThan(0)]) as never,
+        ...(expectedProviderFailures
+          ? { expectedProviderFailures: expectedProviderFailures as never }
+          : {}),
       }),
     ],
     {
@@ -172,10 +178,75 @@ describe("model record and replay", () => {
     expect(providerCalls()).toBe(0);
   });
   it("lets no call reach the provider through the original model", async () => {
-    const recorded = await record("rawSecond");
+    const recorded = await record("generate");
     const replayed = await execute("rawSecond", recorded.replay);
     expect(replayed.result.status).toBe("ERROR");
     expect(replayed.messages).toContain("original model");
     expect(providerCalls()).toBe(0);
+  });
+
+  it.each([
+    ["unreachable", "provider-unavailable", "cached"],
+    ["quota", "provider-rate-limited", "quota 7"],
+  ])(
+    "replays a provider failure as it happened: %s",
+    async (mode, code, answered) => {
+      const assertions = [contract.output().toEqual({ reply: answered })];
+      const live = await execute(mode, undefined, assertions, [code]);
+      const saved = JSON.stringify(live.recording);
+      const replayed = await execute(mode, parseRecording(saved), assertions, [
+        code,
+      ]);
+      expect(live.result.status).toBe("PASS");
+      expect(replayed.result.status).toBe("PASS");
+      expect(providerCalls()).toBe(0);
+      expect(saved).not.toContain("session=1");
+    },
+  );
+  it.each(["rawSecond", "secondModel", "secondModelNoFetch"])(
+    "never passes a call made with another model object: %s",
+    async (mode) => {
+      const live = await execute(mode);
+      expect(live.result.status).toBe("ERROR");
+      expect(live.messages).toContain("instrumented model");
+      expect(live.recording.scenarios.scenario?.complete).toBe(false);
+    },
+  );
+  it("keeps another model object away from the provider in a replay", async () => {
+    const recorded = await record("generate");
+    const replayed = await execute("secondModel", recorded.replay);
+    expect(replayed.result.status).toBe("ERROR");
+    expect(providerCalls()).toBe(0);
+  });
+  it("keeps late work away from the provider in a replay", async () => {
+    const live = await execute("late");
+    const replayed = await execute(
+      "late",
+      parseRecording(JSON.stringify(live.recording)),
+    );
+    expect(providerCalls()).toBe(0);
+    expect(replayed.result.status).not.toBe("FAIL");
+  });
+  it("blocks the application's own network access during a replay", async () => {
+    const recorded = await record("appFetch");
+    expect(recorded.result.status).toBe("PASS");
+    const replayed = await execute("appFetch", recorded.replay);
+    expect(replayed.result.status).toBe("ERROR");
+    expect(replayed.messages).toContain("outside a tool");
+  });
+  it("lets tools use the network during a replay", async () => {
+    const recorded = await record("toolFetch");
+    const replayed = await execute("toolFetch", recorded.replay);
+    expect(replayed.result.status).toBe("PASS");
+  });
+  it("does not call a recording complete that is too large to send", async () => {
+    const big = [contract.output().toEqual({ reply: "big" })];
+    const live = await execute("big", undefined, big);
+    const replayed = await execute(
+      "big",
+      parseRecording(JSON.stringify(live.recording)),
+      big,
+    );
+    expect(replayed.messages).toContain("cannot be replayed");
   });
 });

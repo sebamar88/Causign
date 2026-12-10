@@ -54,7 +54,7 @@ Explanations are deterministic and use saved facts; there are no LLM calls or in
 
 Plain `causign run` remains unchanged and is the command to use in CI. No server starts implicitly.
 
-`run --open` first runs tests and saves artifacts, then opens the viewer. When you stop viewing, it returns the original suite exit code: PASS/SKIP 0, FAIL 1, ERROR 2, or INCOMPATIBLE 3. Interrupting active execution retains exit code 130 and does not start the viewer. Failure to start the viewer after writing results is a separate diagnostic and does not rewrite the test verdict.
+`run --open` first runs tests and saves artifacts, then opens the viewer. When you stop viewing, it returns the original suite exit code: PASS/SKIP 0, FAIL 1, ERROR 2 (also a suite where everything was skipped, from 0.3.0), or INCOMPATIBLE 3. Interrupting active execution retains exit code 130 and does not start the viewer. Failure to start the viewer after writing results is a separate diagnostic and does not rewrite the test verdict.
 
 `report` returns 0 when deliberately stopped, even when historical tests failed. Startup failure returns 2. It is an inspection command, not a CI gate.
 

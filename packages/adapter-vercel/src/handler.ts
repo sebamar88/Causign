@@ -9,6 +9,12 @@ import {
 import { observeModel, type VercelModel } from "./events.js";
 import { validateTools, wrapTools } from "./tools.js";
 import { createRequestLedger } from "./requests.js";
+import {
+  allowNetworkInTools,
+  closeProviders,
+  instrumented,
+  watchModelCalls,
+} from "./guard.js";
 
 export interface VercelAgentRun {
   input: JsonValue;
@@ -20,24 +26,6 @@ export interface VercelAgentRun {
   context: AgentContext;
   /** Pass as `onStepEnd` so that invalid arguments are named as the reason. */
   onStepEnd: (step: any) => void;
-}
-
-/** The instrumented model never calls the provider in a replay. The object the
- * application passed in still would, so its calls end the run instead. */
-function guard(model: VercelModel, context: AgentContext): () => void {
-  const target = model as unknown as Record<string, unknown>;
-  const methods = ["doGenerate", "doStream"].map((name) => {
-    const own = Object.getOwnPropertyDescriptor(target, name);
-    target[name] = () =>
-      context.unobservable(
-        "Model replay: the agent called the original model, which would have reached the provider. Use the model passed to your function",
-      );
-    return () => {
-      if (own) Object.defineProperty(target, name, own);
-      else delete target[name];
-    };
-  });
-  return () => methods.forEach((undo) => undo());
 }
 
 /** Runs your own `generateText`, `streamText` or agent against an instrumented
@@ -65,22 +53,23 @@ export function createVercelHandler(
       started: () => ledger.settle(),
       part: (part) => ledger.add(part),
       finished: (reason) => ledger.finished(reason),
+      instrumented,
     });
     /** The scenario tests how the agent behaves under this failure. */
     const expected = (error: unknown) =>
       context.expectedProviderFailures?.includes(providerFailure(error).code);
-    const restore =
-      context.models?.mode === "replay"
-        ? guard(options.model, context)
-        : () => {};
+    if (context.models) watchModelCalls(context);
+    const replaying = context.models?.mode === "replay";
+    if (replaying) closeProviders(options.model, context);
+    const wrapped = wrapTools(tools, context, (id, name) =>
+      ledger.executed(id, name),
+    );
     let output: unknown;
     try {
       output = await run({
         input,
         model: observed.model,
-        tools: wrapTools(tools, context, (id, name) =>
-          ledger.executed(id, name),
-        ),
+        tools: replaying ? allowNetworkInTools(wrapped) : wrapped,
         signal: context.signal,
         context,
         onStepEnd: (step) =>
@@ -99,7 +88,6 @@ export function createVercelHandler(
     } finally {
       // A failed generation can leave requests that no step reported.
       if (!context.signal.aborted) ledger.settle();
-      restore();
     }
     context.signal.throwIfAborted();
     // An application that swallows an outage still could not be judged.

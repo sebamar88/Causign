@@ -89,7 +89,16 @@ function displayHistory() {
         "small",
         r.error
           ? "Report loading error"
-          : `${r.counts.FAIL} failed · ${r.counts.ERROR} errors · ${r.counts.PASS} passed`,
+          : [
+              `${r.counts.FAIL} failed`,
+              `${r.counts.ERROR} errors`,
+              `${r.counts.PASS} passed`,
+              ...(r.counts.INCOMPATIBLE
+                ? [`${r.counts.INCOMPATIBLE} incompatible`]
+                : []),
+              ...(r.counts.SKIP ? [`${r.counts.SKIP} skipped`] : []),
+              ...(r.replayed ? ["replayed"] : []),
+            ].join(" · "),
       ),
     );
     button.addEventListener("click", () => {
@@ -152,7 +161,7 @@ async function chooseReport(id: string) {
     report = value;
     const summary = reports.find((r) => r.id === id)!;
     element("run-meta").textContent =
-      `Artifact timestamp: ${summary.timestamp ?? "unavailable"} · Exit code: ${value.suite.exitCode}${value.suite.interrupted ? " · INTERRUPTED" : ""}`;
+      `Artifact timestamp: ${summary.timestamp ?? "unavailable"} · Exit code: ${value.suite.exitCode}${value.suite.interrupted ? " · INTERRUPTED" : ""}${summary.replayed ? " · REPLAYED MODEL RESPONSES, not a live run" : ""}`;
     const counts = element("counts");
     counts.replaceChildren();
     for (const status of [
@@ -218,7 +227,10 @@ function displayScenarios() {
     const button = node("button", undefined, "scenario-button");
     button.setAttribute("aria-current", String(index === selected));
     button.append(node("strong", result.scenarioId), badge(result.status));
-    if (result.executionDurationMs !== undefined)
+    // A replay's duration says nothing about the agent's latency.
+    if (result.metadata?.["causign.modelResponses"] === "replayed")
+      button.append(node("small", " · replayed", "muted"));
+    else if (result.executionDurationMs !== undefined)
       button.append(
         node(
           "small",

@@ -675,7 +675,11 @@ export async function serveAgent(
             ...(usage ? { usage } : {}),
           })),
         (e) =>
-          isInfrastructureError(e) && !thrownByTools.has(e)
+          isInfrastructureError(e) &&
+          !thrownByTools.has(e) &&
+          // A declared failure is the behavior under test: letting it escape
+          // is the agent failing, not an outage.
+          !context.expectedProviderFailures?.includes(e.code)
             ? // The run says nothing about the agent: it could not be judged.
               finish("run.errored", () => ({
                 error: { ...error(e), code: e.code },

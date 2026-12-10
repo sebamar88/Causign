@@ -13,6 +13,8 @@ export interface ModelObserver {
   /** A new response begins; earlier tool calls have had their chance to run. */
   started?: () => void;
   /** Called before the SDK can act on the part. */
+  /** The instrumented model is the one being called. */
+  instrumented?(): void;
   part?: (part: any) => void;
   finished?: (finishReason: string) => void;
 }
@@ -66,7 +68,7 @@ export function observeModel(
     operation: string,
     error: unknown,
     /** The request itself failed, before any part of an answer. */
-    outcome: object = { error: recordedError(error) },
+    outcome: object = recordedError(error),
   ) => {
     failed = { error };
     if (context.signal.aborted) return;
@@ -139,6 +141,7 @@ export function observeModel(
     model,
     middleware: {
       wrapGenerate: async ({ doGenerate, model, params }) => {
+        observer.instrumented?.();
         const operation = start(model);
         if (recording)
           requests.set(operation, {
@@ -183,6 +186,7 @@ export function observeModel(
         return result;
       },
       wrapStream: async ({ doStream, model, params }) => {
+        observer.instrumented?.();
         const operation = start(model);
         if (recording)
           requests.set(operation, {

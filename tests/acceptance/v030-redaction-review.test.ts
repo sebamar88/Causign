@@ -137,4 +137,78 @@ describe("redaction review findings", () => {
     },
     10_000,
   );
+
+  it.each([
+    ["before the handshake", "process.exit(1)"],
+    ["a stdout line", "process.stdout.write(t + '\\n', () => process.exit(1))"],
+  ])("removes a whole token spelled with escapes: %s", async (_n, then) => {
+    // "tok_ab\/TAILSECRET": a prefix match on the literal text stops at "\".
+    const agent = `const t = 'tok_ab' + String.fromCharCode(92) + '/TAILSECRET'; process.stderr.write(t); ${then}`;
+    const result = await runScenario(
+      scenario("a"),
+      config({ a: ["-e", agent] }, { prefixes: ["tok_"] }),
+    );
+    const diagnostics = JSON.stringify(result.diagnostics).replace(
+      /command: [^;]*;/,
+      "",
+    );
+    expect(diagnostics).not.toContain("TAILSECRET");
+  });
+
+  it("redacts the adapter identity and the evaluator names", async () => {
+    const result = await runScenario(
+      agentTest("names", {
+        agent: "a",
+        input: null,
+        assertions: [
+          contract.output().toSatisfy({ evaluator: "judge", criteria: "c" }),
+        ],
+      }),
+      {
+        ...config(
+          { a: [resolve("fixtures/v030-agent.mjs"), "done"] },
+          { values: ["secret-vendor", "secret-judge", "causign-test"] },
+        ),
+        evaluators: {
+          judge: {
+            module: "judge",
+            provider: "secret-vendor",
+            model: "secret-judge",
+          },
+        },
+      },
+      {
+        evaluatorModuleLoader: async () => ({
+          default: () => ({
+            evaluate: () => ({ verdict: "pass", reason: "ok" }),
+          }),
+          createEvaluator: () => ({
+            evaluate: () => ({ verdict: "pass", reason: "ok" }),
+          }),
+        }),
+      } as never,
+    );
+    const saved = JSON.stringify(result);
+    expect(saved).not.toContain("secret-vendor");
+    expect(saved).not.toContain("secret-judge");
+  });
+
+  it("adds the rules of the options to those of the configuration", async () => {
+    const result = await runScenario(
+      scenario("a"),
+      config(
+        {
+          a: [
+            "-e",
+            "process.stderr.write('option-only-value'); process.exit(1)",
+          ],
+        },
+        { values: ["from-config-value"] },
+      ),
+      { redaction: { values: ["option-only-value"] } },
+    );
+    expect(JSON.stringify(result.diagnostics.slice(1))).not.toContain(
+      "option-only-value",
+    );
+  });
 });
