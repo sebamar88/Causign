@@ -277,6 +277,9 @@ Limits:
   `x-ratelimit-*` headers. Other headers, and the headers of successful
   responses, are not recorded, and neither is timing.
 - Recorded responses of one scenario must fit one protocol frame (768 KiB).
+- While recording, a response is sent twice, so several large ones that arrive
+  faster than the runner reads them can exceed the SDK's 1 MiB output buffer.
+  The run is then `ERROR`.
 - A prompt that holds the time, a random id or other changing data never matches
   again.
 - A recording holds model responses in clear text apart from redaction, and an
