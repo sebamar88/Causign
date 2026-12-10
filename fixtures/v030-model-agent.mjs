@@ -211,7 +211,9 @@ await sdk.serveAgent(
       if (mode === "big") {
         for (let call = 0; call < 5; call++) {
           // A real model takes longer than the runner needs to read.
-          await new Promise((ok) => setTimeout(ok, 100));
+          await new Promise((ok) => {
+            setTimeout(ok, 100);
+          });
           await generateText(options);
         }
         return { reply: "big" };

@@ -187,6 +187,8 @@ async function chooseReport(id: string) {
       );
   } catch (e) {
     if (revision !== generation) return;
+    element("scenario-list").replaceChildren();
+    element("scenario-count").textContent = "0 visible";
     clearDetails("This report could not be loaded.");
     element("scenario-detail").append(
       warning(e instanceof Error ? e.message : String(e)),
@@ -372,11 +374,14 @@ function renderDetail() {
   });
   if (!d.result.assertions.length)
     target.append(node("p", "No assertion results were recorded.", "muted"));
-  const diagnostics = [
-    ...(report?.suite.diagnostics ?? []),
-    ...d.result.diagnostics,
-    ...(d.trace?.diagnostics ?? []),
-  ];
+  // A trace repeats what the result already says.
+  const diagnostics = new Map(
+    [
+      ...(report?.suite.diagnostics ?? []),
+      ...d.result.diagnostics,
+      ...(d.trace?.diagnostics ?? []),
+    ].map((item) => [`${item.kind}\n${item.message}`, item]),
+  ).values();
   for (const diagnostic of diagnostics) {
     const block = node("details");
     block.append(
