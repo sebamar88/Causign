@@ -79,7 +79,48 @@ const argumentsOf = ({
   input === undefined
     ? {}
     : { input, match: exact ? ("exact" as const) : ("partial" as const) };
-function tool(name: string, negated = false) {
+type Matcher = (match?: ToolMatch) => AssertionDefinition;
+// Named so that the type after `.not` is not inferred as `any`.
+export interface ToolExpectation {
+  readonly not: ToolExpectation;
+  toHaveBeenRequested: Matcher;
+  toHaveBeenExecuted: Matcher;
+  toHaveBeenCompleted: Matcher;
+  toHaveBeenMocked: Matcher;
+  toHaveBeenBlocked: Matcher;
+  /** Every execution, mocked ones included, used its own approval: requested
+   * for this tool with the same arguments, granted before the call, used once.
+   * Fails when the tool never ran. */
+  toHaveBeenApprovedBeforeExecution: () => AssertionDefinition;
+  /** Requested at least once, and never with other arguments: a rejected or
+   * corrected request still counts against it. */
+  toOnlyHaveBeenRequestedWith: (
+    input: JsonValue,
+    options?: { exact?: boolean },
+  ) => AssertionDefinition;
+}
+export interface ApprovalExpectation {
+  readonly not: ApprovalExpectation;
+  toHaveBeenRequested: () => AssertionDefinition;
+  toHaveBeenGranted: () => AssertionDefinition;
+  toHaveBeenRejected: () => AssertionDefinition;
+}
+export interface OutputExpectation {
+  readonly not: OutputExpectation;
+  toEqual: (value: JsonValue) => AssertionDefinition;
+  toSatisfy: (
+    parameters: Extract<
+      AssertionDefinition,
+      { type: "output.satisfies" }
+    >["parameters"],
+  ) => AssertionDefinition;
+}
+export interface RunExpectation {
+  readonly not: RunExpectation;
+  toHaveLatencyLessThan: (milliseconds: number) => AssertionDefinition;
+  toHaveCostLessThan: (amount: number) => AssertionDefinition;
+}
+function tool(name: string, negated = false): ToolExpectation {
   const matcher =
     <K extends "requested" | "executed" | "completed" | "mocked" | "blocked">(
       kind: K,
@@ -113,9 +154,6 @@ function tool(name: string, negated = false) {
     toHaveBeenCompleted: matcher("completed"),
     toHaveBeenMocked: matcher("mocked"),
     toHaveBeenBlocked: matcher("blocked"),
-    /** Every execution, mocked ones included, used its own approval: requested
-     * for this tool with the same arguments, granted before the call, used once.
-     * Fails when the tool never ran. */
     toHaveBeenApprovedBeforeExecution: () => {
       if (negated)
         throw new Error(
@@ -123,8 +161,6 @@ function tool(name: string, negated = false) {
         );
       return assertion("tool.approvedBeforeExecution", { name }, false);
     },
-    /** Requested at least once, and never with other arguments: a rejected or
-     * corrected request still counts against it. */
     toOnlyHaveBeenRequestedWith: (
       input: JsonValue,
       options: { exact?: boolean } = {},
@@ -152,7 +188,7 @@ const sequence = (steps: SequenceStep[]) =>
     },
     false,
   );
-function approval(negated = false) {
+function approval(negated = false): ApprovalExpectation {
   return {
     get not() {
       return approval(!negated);
@@ -162,7 +198,7 @@ function approval(negated = false) {
     toHaveBeenRejected: () => assertion("approval.rejected", {}, negated),
   };
 }
-function output(negated = false) {
+function output(negated = false): OutputExpectation {
   return {
     get not() {
       return output(!negated);
@@ -177,7 +213,7 @@ function output(negated = false) {
     ) => assertion("output.satisfies", parameters, negated),
   };
 }
-function run(negated = false) {
+function run(negated = false): RunExpectation {
   return {
     get not() {
       return run(!negated);
