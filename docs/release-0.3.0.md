@@ -26,6 +26,19 @@ does not have, so the version bump is a separate, authorized step.
 - Object keys that became equal after redaction no longer overwrite each other.
 - The matchers after `.not` are typed.
 
+- A recovered model failure stays visible as a `model-call-failed` diagnostic.
+- `SIGTERM` and `SIGHUP` stop the runner and the agents it started.
+- A declared provider failure that the agent lets escape is `FAIL`.
+- Redaction rules in `RunOptions` add to those in the configuration.
+
+## Replay is offline
+
+While replaying, `fetch` is refused except for `data:` URLs, inside tools too,
+and a model call through any model other than the instrumented one is `ERROR`.
+Mock tools that need the network and turn off exporters that send over `fetch`.
+[Model record and replay](results-and-security.md#model-record-and-replay) lists
+what is not covered.
+
 ## Migrating from 0.2.x
 
 Upgrade all `@causign/*` packages together.

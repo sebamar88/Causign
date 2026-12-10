@@ -329,6 +329,12 @@ Limits, in addition to those above:
   receive each artifact before later scenarios run. Collect `onSecrets` and call
   `redactArtifacts` before saving them together.
 
+A fingerprint of a plan or scenario is computed when it is written, with what
+the rules had learned by then. A secret first seen later in a suite is redacted
+from the saved text, but an earlier digest was computed over it, so a short or
+guessable value can be tested against that digest. Declare such values in
+`config.redaction` so they are known from the start.
+
 ## Inherited environment
 
 By default an agent receives the whole environment of the runner. From 0.3.0,
