@@ -10,6 +10,7 @@ import {
   redactText,
   createRecording,
   parseRecording,
+  redactCalls,
   type RecordedScenario,
   type EvaluatorModule,
 } from "@causign/core";
@@ -132,6 +133,7 @@ export async function main(
       );
       return io.signal?.aborted ? 130 : 0;
     }
+    const learned = new Set<string>();
     const result = await runDefinitions(
       definitions,
       config,
@@ -140,6 +142,9 @@ export async function main(
         signal: io.signal,
         allowAllSkipped,
         models,
+        onSecrets: (secrets) => {
+          for (const secret of secrets) learned.add(secret);
+        },
         evaluatorModuleLoader: async (specifier) => {
           const path = specifier.startsWith("file:")
             ? fileURLToPath(specifier)
@@ -152,6 +157,9 @@ export async function main(
     );
     io.stdout(reportConsole(result.suite, { verbose }));
     if (recordPath) {
+      // A later scenario may have revealed a value an earlier one recorded.
+      for (const one of scenarios.values())
+        one.calls = redactCalls(one.calls, [...learned]);
       const recording = createRecording(Object.fromEntries(scenarios));
       await writeFile(recordPath, JSON.stringify(recording, null, 2) + "\n", {
         flag: "wx",

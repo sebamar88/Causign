@@ -248,8 +248,10 @@ Limits:
   reach the network; mock tools that have external effects.
 - A prompt that holds the time, a random id or other changing data never matches
   again.
-- A recording holds model responses in clear text apart from redaction. Treat it
-  as sensitive.
+- A recording holds model responses in clear text apart from redaction, and an
+  unsalted digest of each request. A short secret inside a prompt, such as a
+  PIN, can be found by trying values against it. Treat a recording as sensitive.
+  Traces do not keep these digests.
 - Its integrity digest detects accidental edits, not deliberate ones.
 - The outbound frame limit (1 MiB) bounds one scenario's recording.
 - `executePlan` does not record or replay.
@@ -274,9 +276,10 @@ export default {
 ```
 
 Assertions are still evaluated on the real values. A value found by a field or
-prefix rule is then removed wherever it is written: plans, traces, results,
-diagnostics, stderr, console and report. `executePlan` takes the same rules in
-`RunOptions.redaction`.
+prefix rule is then removed wherever the run writes it: plans, traces, results,
+diagnostics, stderr, console and report. The CLI applies what any scenario of a
+suite revealed to the artifacts of all of them. `executePlan` takes the same
+rules in `RunOptions.redaction`.
 
 Limits, in addition to those above:
 
@@ -286,6 +289,9 @@ Limits, in addition to those above:
   removed from free text in that plan.
 - A prefix token ends at the first character outside `A-Z a-z 0-9 . _ + / = -`.
 - There are no user regular expressions, so a rule cannot stall a run.
+- `runSuite` redacts its results across scenarios, but `onPlan` and `onTrace`
+  receive each artifact before later scenarios run. Collect `onSecrets` and call
+  `redactArtifacts` before saving them together.
 
 ## Inherited environment
 

@@ -7,6 +7,7 @@ import {
 } from "@causign/protocol";
 import { runScenario, type RunOptions } from "./execute.js";
 import { suiteExitCode } from "./results.js";
+import { redactResult, longestFirst } from "./redact.js";
 import { prepareScenario } from "./compile.js";
 export interface SuiteResult {
   schemaVersion: "1";
@@ -30,9 +31,14 @@ export async function runSuite(
   const diagnostics: Diagnostic[] = [];
   if (!defs.length)
     diagnostics.push({ kind: "configuration-error", message: "Empty suite" });
+  const learned = new Set<string>();
+  const onSecrets = (secrets: readonly string[]) => {
+    for (const secret of secrets) learned.add(secret);
+    options.onSecrets?.(secrets);
+  };
   for (const def of defs) {
     if (options.signal?.aborted) break;
-    results.push(await runScenario(def, config, options));
+    results.push(await runScenario(def, config, { ...options, onSecrets }));
     if (options.signal?.aborted) break;
   }
   const interrupted = options.signal?.aborted ?? false;
@@ -55,7 +61,9 @@ export async function runSuite(
     });
   return {
     schemaVersion: "1",
-    results,
+    results: results.map((result) =>
+      redactResult(result, longestFirst(learned)),
+    ),
     diagnostics,
     exitCode: suiteExitCode(results, interrupted, options.allowAllSkipped),
     interrupted,

@@ -75,6 +75,22 @@ export function replayable(
     );
   return calls;
 }
+/** A redacted response is not the response: replaying it would change what the
+ * agent does, so the call is kept without it. */
+export function redactCalls(
+  calls: RecordedCall[],
+  secrets: readonly string[],
+): RecordedCall[] {
+  return calls.map((call) =>
+    isDeepStrictEqual(redactDeep(call, secrets), call)
+      ? call
+      : {
+          request: call.request,
+          kind: call.kind,
+          unreplayable: "a secret was removed from the response",
+        },
+  );
+}
 /** The model calls of a run, in the order they started. */
 export function recordedCalls(
   trace: Trace,
@@ -93,20 +109,10 @@ export function recordedCalls(
     if (call && "operationId" in message)
       outcomes.set(message.operationId, call as unknown as RecordedCall);
   }
-  const calls = [...outcomes.values()].flatMap((call) => {
-    if (!call) return [];
-    // A redacted response is not the response: replaying it would change what
-    // the agent does.
-    return [
-      isDeepStrictEqual(redactDeep(call, secrets), call)
-        ? call
-        : {
-            request: call.request,
-            kind: call.kind,
-            unreplayable: "a secret was removed from the response",
-          },
-    ];
-  });
+  const calls = redactCalls(
+    [...outcomes.values()].flatMap((call) => (call ? [call] : [])),
+    secrets,
+  );
   // A run that ended on a provider failure ran as far as it could.
   const finished = trace.events.some(
     ({ message }) =>

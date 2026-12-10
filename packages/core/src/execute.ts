@@ -54,6 +54,7 @@ import {
   environmentSecrets,
   ruleSecrets,
   learnSecrets,
+  checkRules,
 } from "./redact.js";
 import { scenarioStatus } from "./results.js";
 import { buildId, fingerprint, modelsOf } from "./identity.js";
@@ -84,6 +85,10 @@ export interface RunOptions {
   ) => ProcessConnection;
   onPlan?: (plan: RunPlan) => void | Promise<void>;
   onTrace?: (trace: Trace) => void | Promise<void>;
+  /** The values removed from a finished scenario. A value may be learned in one
+   * scenario and appear in the artifacts of an earlier one: pass the union to
+   * `redactArtifacts` before saving several scenarios together. */
+  onSecrets?: (secrets: readonly string[]) => void;
 }
 const envelope = () => ({
   protocol: "causign/1" as const,
@@ -147,7 +152,8 @@ async function startupDiagnostics(
   connection: ProcessConnection,
   agent: AgentReference,
   message: string,
-  secrets: readonly string[],
+  secrets: string[],
+  rules: RedactionRules | undefined,
 ): Promise<ScenarioResult["diagnostics"]> {
   // Closing first lets the exit status and the last of stderr arrive.
   await connection.close();
@@ -159,6 +165,7 @@ async function startupDiagnostics(
       : exit?.signal
         ? `ended by ${exit.signal}`
         : "exit status unknown";
+  learnSecrets(secrets, stderr?.text, rules);
   const command = [agent.command, ...agent.args].join(" ");
   return [
     {
@@ -173,7 +180,7 @@ async function startupDiagnostics(
       ? [
           {
             kind: "stderr",
-            message: redactText(stderr.text, secrets, stderr.truncated).slice(
+            message: redactRaw(stderr.text, secrets, stderr.truncated).slice(
               0,
               8192,
             ),
@@ -187,6 +194,7 @@ async function handshake(
   connection: ProcessConnection,
   options: RunOptions,
   required: string[],
+  secrets: string[] = [...(connection.secrets ?? [])],
 ): Promise<{
   context: Context;
   ready: Extract<ProtocolMessage, { type: "adapter.ready" }>;
@@ -207,12 +215,14 @@ async function handshake(
     session.accept(hello, "runner");
     await deadline.wait(connection.send(hello));
     const f = await deadline.wait(iterator.next());
-    if (f.done || f.value.diagnostic || !f.value.message)
+    if (f.done || f.value.diagnostic || !f.value.message) {
+      if (!f.done) learnSecrets(secrets, f.value.raw, options.redaction);
       throw new Error(
         f.done || !f.value.diagnostic
           ? "Disconnected during handshake"
-          : frameProblem(f.value, connection.secrets ?? []),
+          : frameProblem(f.value, secrets),
       );
+    }
     const ready = validateMessage(f.value.message);
     validateDirection(ready, "adapter");
     validateCorrelation(ready, new Map([[hello.id, hello]]));
@@ -258,9 +268,9 @@ export async function runScenario(
   // Filled as soon as the agent is resolved; applied at the single exit.
   const secrets: string[] = [];
   options = { ...options, redaction: config.redaction ?? options.redaction };
-  return stamped(
-    redactResult(await runScenarioWith(def, config, options, secrets), secrets),
-  );
+  const result = await runScenarioWith(def, config, options, secrets);
+  options.onSecrets?.(secrets);
+  return stamped(redactResult(result, secrets));
 }
 async function runScenarioWith(
   def: ScenarioDefinition,
@@ -272,6 +282,7 @@ async function runScenarioWith(
   let context: Context | undefined;
   let agent: AgentReference | undefined;
   try {
+    checkRules(options.redaction);
     const prepared = prepareScenario(def, config);
     secrets.push(
       ...longestFirst([
@@ -279,7 +290,7 @@ async function runScenarioWith(
         ...ruleSecrets(options.redaction, prepared.agent.env),
       ]),
     );
-    learnSecrets(secrets, prepared.definition, options.redaction);
+    learnSecrets(secrets, prepared, options.redaction);
     if (prepared.definition.skipReason)
       return {
         schemaVersion: "1",
@@ -307,7 +318,12 @@ async function runScenarioWith(
       prepared.agent,
       options.limits ?? {},
     );
-    const handshakeResult = await handshake(connection, options, requirements);
+    const handshakeResult = await handshake(
+      connection,
+      options,
+      requirements,
+      secrets,
+    );
     context = handshakeResult.context;
     const negotiated = negotiateScenario(
       { ...prepared, requirements },
@@ -373,7 +389,13 @@ async function runScenarioWith(
       assertions: [],
       diagnostics:
         connection && agent && !context && !interrupted
-          ? await startupDiagnostics(connection, agent, reason(e), secrets)
+          ? await startupDiagnostics(
+              connection,
+              agent,
+              reason(e),
+              secrets,
+              options.redaction,
+            )
           : [
               {
                 kind: interrupted ? "interrupted" : "setup-error",
@@ -391,6 +413,23 @@ export async function executePlan(
   connection: ProcessConnection,
   options: RunOptions = {},
 ): Promise<ScenarioResult> {
+  try {
+    checkRules(options.redaction);
+  } catch (e) {
+    await connection.close();
+    return stamped({
+      schemaVersion: "1",
+      scenarioId: "invalid-scenario",
+      status: "ERROR",
+      assertions: [],
+      diagnostics: [
+        {
+          kind: "setup-error",
+          message: `Invalid redaction rules: ${reason(e)}`,
+        },
+      ],
+    });
+  }
   // Plans produced by Causign hold no values. A hand-built plan might.
   // The connection knows the values it passed to the agent.
   let secrets = longestFirst([
@@ -746,7 +785,11 @@ async function executeConfigured(
   if (connection.stderr.totalBytes)
     collector.diagnostic({
       kind: "stderr",
-      message: connection.stderr.text,
+      message: redactRaw(
+        connection.stderr.text,
+        secrets,
+        connection.stderr.truncated,
+      ),
       truncated: connection.stderr.truncated,
     });
   // Only the declared failures are the behavior under test, and without one of

@@ -8,6 +8,7 @@ import type {
   ScenarioResult,
   Trace,
 } from "@causign/protocol";
+import { validateConfig } from "@causign/protocol";
 
 /** Marker stored in place of configured agent environment values. */
 export const REDACTED = "[redacted]";
@@ -72,6 +73,17 @@ export function environmentSecrets(
   ]);
 }
 
+/** Rules can also arrive as options, which no schema has checked. */
+export function checkRules(rules: RedactionRules | undefined): void {
+  if (rules)
+    validateConfig({
+      schemaVersion: "1",
+      agents: {},
+      evaluators: {},
+      redaction: rules,
+    });
+}
+
 /** Secrets the user declared by variable name or literal value. */
 export function ruleSecrets(
   rules: RedactionRules | undefined,
@@ -94,6 +106,16 @@ const spellings = (values: string[]) =>
 
 const tokenCharacter = /[A-Za-z0-9._+/=-]/;
 
+/** The text with the JSON escapes `\\\\`, `\\/` and `\\uXXXX` read. */
+const unescaped = (text: string) =>
+  text.replace(/\\(?:\\|\/|u([0-9a-fA-F]{4}))/g, (match, hex?: string) =>
+    hex
+      ? String.fromCharCode(parseInt(hex, 16))
+      : match === "\\/"
+        ? "/"
+        : match,
+  );
+
 /** Adds to `secrets` what the field and prefix rules find in a value: text under
  * a declared field name, and tokens that start with a declared prefix. Once
  * learned, a value is removed wherever it is written, not only where it was
@@ -111,16 +133,18 @@ export function learnSecrets(
     const [item, sensitive] = queue.pop()!;
     if (typeof item === "string") {
       if (sensitive) found.push(item);
-      for (const prefix of rules.prefixes ?? [])
-        for (
-          let start = item.indexOf(prefix), end = 0;
-          start >= 0;
-          start = item.indexOf(prefix, end)
-        ) {
-          end = start + prefix.length;
-          while (end < item.length && tokenCharacter.test(item[end]!)) end++;
-          found.push(item.slice(start, end));
-        }
+      // A log line may spell part of a token with escapes.
+      for (const text of new Set([item, unescaped(item)]))
+        for (const prefix of rules.prefixes ?? [])
+          for (
+            let start = text.indexOf(prefix), end = 0;
+            start >= 0;
+            start = text.indexOf(prefix, end)
+          ) {
+            end = start + prefix.length;
+            while (end < text.length && tokenCharacter.test(text[end]!)) end++;
+            found.push(text.slice(start, end));
+          }
       continue;
     }
     if (!item || typeof item !== "object") continue;
@@ -165,15 +189,7 @@ export function redactRaw(
   truncated = false,
 ): string {
   const literal = redactText(text, secrets, truncated);
-  const decoded = literal.replace(
-    /\\(?:\\|\/|u([0-9a-fA-F]{4}))/g,
-    (match, hex?: string) =>
-      hex
-        ? String.fromCharCode(parseInt(hex, 16))
-        : match === "\\/"
-          ? "/"
-          : match,
-  );
+  const decoded = unescaped(literal);
   const found = redactText(decoded, secrets, truncated);
   return found === decoded ? literal : found;
 }
@@ -264,9 +280,21 @@ export function redactAgent(
     : copy;
 }
 
+/** Digests and versions Causign writes itself; they hold no data. */
+const ownKeys = [
+  "causign.version",
+  "causign.build",
+  "causign.scenario",
+  "causign.configuration",
+];
+
 export function redactPlan(plan: RunPlan, secrets: readonly string[]): RunPlan {
+  const copy = fields(plan, ["input", "metadata"], secrets);
+  for (const key of ownKeys)
+    if (plan.metadata && Object.hasOwn(plan.metadata, key))
+      copy.metadata = { ...copy.metadata, [key]: plan.metadata[key]! };
   return {
-    ...fields(plan, ["input", "metadata"], secrets),
+    ...copy,
     agent: redactAgent(plan.agent, secrets),
     interceptions: mockValues(plan.interceptions, secrets),
     approvalDecisions: decisionInputs(plan.approvalDecisions, secrets),
@@ -350,8 +378,24 @@ function redactPayload(
 
 /** Message payload data is redacted. Diagnostics were redacted before they were
  * shortened; they are redacted again for values learned since then. */
+/** Removes what only the recording needs: the responses are already in the
+ * trace, and a digest of a prompt could be used to guess a secret in it. */
+function withoutRecording(payload: Record<string, any>) {
+  const copy = { ...payload };
+  if (copy.metadata?.["causign.call"]) {
+    const { "causign.call": _call, ...rest } = copy.metadata;
+    copy.metadata = rest;
+  }
+  if (copy.error?.details?.["causign.call"]) {
+    const { details: _details, ...rest } = copy.error;
+    copy.error = rest;
+  }
+  if (copy.models?.mode === "replay")
+    copy.models = { mode: "replay", calls: [] };
+  return copy;
+}
+
 export function redactTrace(trace: Trace, secrets: readonly string[]): Trace {
-  if (!secrets.length) return trace;
   return {
     ...trace,
     diagnostics: (trace.diagnostics ?? []).map((item) =>
@@ -361,7 +405,10 @@ export function redactTrace(trace: Trace, secrets: readonly string[]): Trace {
       ...event,
       message: {
         ...event.message,
-        payload: redactPayload(event.message.payload, secrets),
+        payload: redactPayload(
+          withoutRecording(event.message.payload),
+          secrets,
+        ),
       } as Trace["events"][number]["message"],
     })),
   };
@@ -389,6 +436,17 @@ export function redactResult(
   if (!secrets.length) return result;
   return {
     ...result,
+    ...(result.metadata?.["causign.models"]
+      ? {
+          metadata: {
+            ...result.metadata,
+            "causign.models": redactDeep(
+              result.metadata["causign.models"],
+              secrets,
+            ),
+          },
+        }
+      : {}),
     assertions: result.assertions.map((assertion) => {
       // "[not ]tool.executed {...}": the matcher name is vocabulary, not data.
       const [, matcher = "", data] =
@@ -404,4 +462,16 @@ export function redactResult(
       redactDiagnostic(item, secrets),
     ),
   };
+}
+
+/** Applies everything learned across scenarios to artifacts saved together. */
+export function redactArtifacts(
+  plans: Map<string, RunPlan>,
+  traces: Map<string, Trace>,
+  secrets: Iterable<string>,
+): void {
+  const all = longestFirst(secrets);
+  if (!all.length) return;
+  for (const [id, plan] of plans) plans.set(id, redactPlan(plan, all));
+  for (const [id, trace] of traces) traces.set(id, redactTrace(trace, all));
 }

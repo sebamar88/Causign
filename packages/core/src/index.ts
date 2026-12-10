@@ -8,9 +8,10 @@ export { buildId } from "./identity.js";
 export {
   createRecording,
   parseRecording,
+  redactCalls,
   type Recording,
   type RecordedScenario,
 } from "./recording.js";
-export { environmentSecrets, redactText } from "./redact.js";
+export { environmentSecrets, redactText, redactArtifacts } from "./redact.js";
 export type { SuiteResult, SuiteOptions } from "./suite.js";
 export { validateScenarioCollection } from "@causign/protocol";
