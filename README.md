@@ -1,330 +1,357 @@
-<p align="center"><img src="docs/assets/causign-banner.svg" alt="Causign: behavioral contract testing for AI agents" width="100%"></p>
+<p align="center"><img src="docs/assets/causign-banner.svg" alt="Causign, behavioral contract testing for AI agents: a scenario requires a refund to run once and only after its own approval, and the recorded run passes" width="100%"></p>
+
 <p align="center">
-<a href="https://github.com/sebamar88/Causign/actions/workflows/publish.yml"><img src="https://github.com/sebamar88/Causign/actions/workflows/publish.yml/badge.svg?branch=main" alt="CI"></a>
-<img src="https://img.shields.io/badge/Node-%E2%89%A522-22c55e?logo=nodedotjs&logoColor=white" alt="Node 22+">
-<img src="https://img.shields.io/badge/protocol-causign%2F1-8b5cf6" alt="Protocol causign/1">
-<img src="https://img.shields.io/badge/adapters-language%20neutral-06b6d4" alt="Language neutral adapters">
+<a href="https://github.com/sebamar88/Causign/actions/workflows/publish.yml"><img src="https://github.com/sebamar88/Causign/actions/workflows/publish.yml/badge.svg?branch=main" alt="CI status on main"></a>
+<a href="https://www.npmjs.com/package/@causign/cli"><img src="https://img.shields.io/npm/v/%40causign%2Fcli" alt="Version on npm"></a>
+<img src="https://img.shields.io/node/v/%40causign%2Fcli" alt="Required Node.js version">
+<a href="LICENSE"><img src="https://img.shields.io/github/license/sebamar88/Causign" alt="License"></a>
 </p>
+
 <p align="center"><strong>Behavioral Contract Testing for AI Agents.</strong><br>Verify what agents do, not just what they say.</p>
-<p align="center"><sub>Causign checks the tool calls your instrumented adapter reports. It does not see calls made outside the adapter and is not a sandbox.</sub></p>
-<p align="center"><a href="docs/getting-started.md">Get started</a> · <a href="docs/scenarios.md">Write scenarios</a> · <a href="docs/adapters.md">Connect an agent</a> · <a href="docs/ci.md">Run in CI</a> · <a href="docs/README.md">Documentation</a></p>
 
-> **0.2.x is a developer preview.** Upgrading from 0.1.x includes breaking
-> changes and security fixes: read the
-> [release notes](docs/release-0.2.0.md), the
-> [0.2.2 corrections](docs/release-0.2.2.md) and the
-> [readiness report](docs/audit/RELEASE_READINESS.md).
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="docs/README.md">Documentation</a> · <a href="examples/README.md">Examples</a> · <a href="docs/reference/README.md">API reference</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-## Meet Causign
+> **Developer preview.** npm has **0.2.2**. This branch holds **0.3.0, not yet published**; what needs it is marked _(0.3.0)_.
 
-Your agent can give the right answer and still call the wrong tool, skip an
-approval, or trigger an unwanted effect. Testing only its final text misses
-that behavior. Reading logs manually makes regressions harder to repeat and
-harder to enforce in CI.
+## A right answer is not right behaviour
 
-Causign turns those expectations into repeatable tests. It runs your instrumented
-agent, controls selected tool calls, checks what happened, and saves the evidence.
-You get a test result your CI can act on and a trace you can use to explain it.
-
-## Why use it?
-
-| When this happens…                                                      | Causign helps you…                                                        | What you gain                                                                |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| A prompt, model or tool change alters behavior                          | Rerun the same scenarios and assertions                                   | A regression check before shipping                                           |
-| A test would execute a payment, deployment or external lookup           | Replace selected instrumented tools with static results/errors            | Test the surrounding agent flow without invoking those real implementations  |
-| The answer looks correct, but the agent attempted a forbidden operation | Assert tool requests, real execution, rejections and approvals separately | Visibility into actions that final-text checks miss                          |
-| A failing run leaves you guessing what happened                         | Retain assertion reasons and references to trace events                   | Evidence you can inspect instead of reconstructing a run from scattered logs |
-| Teams use different languages or frameworks                             | Connect them through the same JSONL contract                              | A shared runner, result model and CI workflow                                |
-| Your CI only knows whether the process exited                           | Return distinct behavior, infrastructure and compatibility outcomes       | Failures that point to the kind of problem you need to fix                   |
-
-You provide your scenarios and an instrumented adapter. Causign provides process
-management, capability checks, static tool interception, assertions, evidence
-artifacts and CI exit codes. You do not have to build that plumbing again for
-each agent. It does not automatically discover every risk or make live models
-deterministic.
-
-## How it fits your existing tests
-
-**Preview:** [agent discovery and open plugins](docs/agent-discovery.md)
-add explicit source scanning and independent execution adapters for custom
-frameworks. Claude has a restricted output profile; Codex discovery is available
-with execution blocked pending verified tool denial.
-
-These approaches solve different parts of the problem; Causign can sit alongside
-your unit tests and output evaluations.
-
-| Approach                                  | Useful for                                  | What Causign adds                                                                                  |
-| ----------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Unit tests for individual tools/functions | Checking isolated implementation logic      | Scenarios around the instrumented agent's actual tool-selection and approval flow                  |
-| Assertions on the final answer            | Checking expected content and quality       | Evidence of intent, execution, mocks and rejections, even when the answer looks fine               |
-| Ad hoc scripts and manual logs            | Exploring or debugging a particular run     | A reusable scenario format, lifecycle validation, standardized artifacts and CI status semantics   |
-| A custom framework-specific harness       | Deep integration with one application stack | A common protocol and runner across adapters; framework-specific instrumentation is still required |
-
-**Use Causign when** you need to verify observable agent behavior across runs,
-especially tool calls, approvals and regressions in CI. For a pure function with
-no agent interaction, an ordinary unit test is usually enough. For production
-monitoring or security isolation, use dedicated systems alongside Causign.
-
-## What can you test?
-
-### Understand failures visually
-
-Causign includes a [local report viewer](docs/local-reports.md). Open
-completed runs with `causign report`, or run tests with `causign run --open`.
-Compare expected and observed JSON, read the recorded failure reason, and jump
-to the trace event behind an assertion. History, status filters, and lifecycle
-evidence help you investigate a failure without reading raw artifact files.
-
-![Causign local failure report](docs/images/report-approval.png)
-
-| 🧪 Tests                             | 📊 Evals                                            | 🔍 Evidence                                             |
-| ------------------------------------ | --------------------------------------------------- | ------------------------------------------------------- |
-| Scenarios, fixtures and static mocks | Output checks and semantic evaluators               | Tool intent, execution, rejection and approval evidence |
-| Deterministic local examples         | Regression scenarios, latency and explicit USD cost | A selected call never runs without a runner decision    |
-
-**Developer preview scope:** a CLI, declarative SDK, language-neutral protocol and Vercel AI SDK adapter. The Claude Code and Codex adapters are earlier previews. Model-diff dashboards, model response mocking and security sandboxing are not included. All packages share one version.
-
-## One runner. Multiple adapters.
-
-```mermaid
-flowchart TB
-    S[Scenarios · mocks · assertions] --> A[Causign runner]
-    A <-->|JSONL · causign/1| P[Process adapter]
-    P --> V[Vercel AI SDK]
-    P --> J[Custom JS / TS agent]
-    P --> O[Python or another language]
-    A --> R[Plans · traces · results]
-    R --> C[Local debugging + CI exit code]
-    style A fill:#7c3aed,color:#fff,stroke:#a78bfa
-    style P fill:#0891b2,color:#fff,stroke:#67e8f9
-    style R fill:#15803d,color:#fff,stroke:#86efac
-```
-
-Adapters declare capabilities. Unsupported requirements produce `INCOMPATIBLE` before execution. JS/TS can use the SDK bridge; other languages can implement the JSONL protocol without an SDK.
-
-## Try it locally
-
-### Run without adding a project dependency
-
-From a new directory, use Node **22+** and one of these executors:
-
-```sh
-npx --yes @causign/cli@0.2.2 init
-npx --yes @causign/cli@0.2.2 inspect
-npx --yes @causign/cli@0.2.2 run
-```
-
-| Executor | Equivalent command (replace `init` with `inspect` or `run`) |
-| -------- | ----------------------------------------------------------- |
-| pnpm dlx | `pnpm dlx @causign/cli@0.2.2 init`                          |
-| pnpx     | `pnpx @causign/cli@0.2.2 init`                              |
-
-These executors download/cache the CLI without adding it to project dependencies.
-The starter requires no local SDK. Scenarios that import `@causign/sdk` need that
-package installed in their project. pnpm may prompt for dependency-build decisions; enabling esbuild's postinstall
-is not an intrinsic requirement of Causign.
-
-### Install in a project
-
-Use Node **22+**. In a new project:
-
-```sh
-pnpm init
-pnpm add -D @causign/cli@0.2.2 @causign/sdk@0.2.2
-pnpm exec causign init
-pnpm exec causign inspect
-pnpm exec causign run
-```
-
-If pnpm blocks pending esbuild scripts, merge this explicit rejection into your
-project's `pnpm-workspace.yaml`, run `pnpm install`, and retry:
-
-```yaml
-allowBuilds:
-  esbuild: false
-```
-
-Causign uses esbuild through tsx to load TypeScript, but its postinstall need not
-run when the platform binary dependency is installed. With Causign 0.1.0, a clean Windows
-consumer with pnpm 12.8.1 passed the starter with this policy and an empty package
-store.
-
-Expected result: **PASS sample-greeting**, exit code **0**, and plan, trace and
-results files under `.causign/results`. The starter is local and needs no model
-credentials. `init` refuses existing target files; reuse `inspect` and `run` on
-subsequent executions.
-
-See [getting started](docs/getting-started.md) for agent configuration, source
-builds and local tarball installation. Python is needed only when your agent or
-repository cross-language tests use it.
-
-## Tests that describe intent
+A support agent answers _"Your refund is on its way."_ The answer is correct. It also issued the refund without waiting for approval.
 
 ```ts
-import { agentTest, expect } from "@causign/sdk";
+assertions: [
+  expect.output().toEqual({ reply: "Your refund is on its way." }), // passes
+  expect.tool("refund.create").toHaveBeenApprovedBeforeExecution(), // fails
+],
+```
 
-export default agentTest("a rejected refund never runs", {
-  agent: "support",
-  input: { customerId: "fake" },
-  mocks: { "customer.lookup": { result: { name: "Ada" } } },
-  approvalDecisions: [{ decision: "reject" }],
-  assertions: [
-    expect.tool("customer.lookup").toHaveBeenMocked(),
-    expect.approval().toHaveBeenRejected(),
-    expect.tool("refund").not.toHaveBeenExecuted(),
-  ],
+```text
+FAIL refund without asking
+  PASS assertion:1: expected output.equal …
+  FAIL assertion:2: expected tool.approvedBeforeExecution {"name":"refund.create"}; … has no approval.
+```
+
+A test of the final text passes this bug. [Run it](docs/tutorials/10-debug-failures.md) _(0.3.0)_.
+
+## Why Causign
+
+You state which actions an agent must, may and must not take. Causign runs the agent, decides what each tool call is allowed to do, checks what was recorded and keeps the evidence.
+
+| Fact      | Means                         | Proves it ran? |
+| --------- | ----------------------------- | -------------- |
+| Requested | The agent asked for the tool  | no             |
+| Executed  | The real function started     | yes            |
+| Mocked    | The scenario answered instead | no             |
+| Rejected  | It was blocked before running | no             |
+
+It checks tool requests, executions, arguments, order, counts, mocks, rejections, approvals, provider failures and the final output.
+
+It sits beside your unit tests and output evals, and is not monitoring, authorization or a sandbox. [How they differ](docs/explanation/testing-approaches.md).
+
+## Quick start
+
+Node.js 22 or newer. No credentials, no model calls.
+
+```sh
+mkdir agent-tests && cd agent-tests
+npm init -y && npm pkg set type=module
+npm install --save-dev @causign/cli@0.2.2 @causign/sdk@0.2.2
+npx causign init      # config, one scenario, one agent
+npx causign inspect   # validate without running
+npx causign run
+npx causign report    # open the results in your browser
+```
+
+With pnpm: `pnpm add -D @causign/cli@0.2.2 @causign/sdk@0.2.2`, then `pnpm exec causign …`.
+
+```text
+PASS sample-greeting
+  PASS greeting: expected output.equal {"value":{"greeting":"Hello from Causign"}}; …
+Exit code: 0
+```
+
+To try 0.3.0, [build this repository](docs/tutorials/01-install.md#build-this-version).
+
+## What you can test
+
+| Feature                              | Example                                                        |
+| ------------------------------------ | -------------------------------------------------------------- |
+| Declarative contracts                | `agentTest("…", { agent, input, assertions })`                 |
+| Tool interception                    | Every call through `callTool` waits for the runner             |
+| Static mocks                         | `mocks: { charge: { error: { message: "declined" } } }`        |
+| Argument assertions                  | `.toOnlyHaveBeenRequestedWith({ amount: 20 })`                 |
+| Counts and order                     | `{ times: 1 }`, `expect.sequence(["lookup", "refund"])`        |
+| Approval binding _(0.3.0)_           | `.toHaveBeenApprovedBeforeExecution()`                         |
+| Capability negotiation               | Missing evidence is `INCOMPATIBLE`, never a silent pass        |
+| Model record and replay _(0.3.0)_    | `run --record-model` / `--replay-model`                        |
+| Expected provider failures _(0.3.0)_ | `expectedProviderFailures: ["provider-timeout"]`               |
+| Run fingerprints _(0.3.0)_           | Build, adapter, scenario, configuration and model in artifacts |
+| Environment policy _(0.3.0)_         | `inheritEnv: ["OPENAI_API_KEY"]`                               |
+| Redaction rules _(0.3.0)_            | `redaction: { fields: ["password"] }`                          |
+| Local reports                        | `causign report`                                               |
+| Any language                         | The [`causign/1`](docs/protocol-v1.md) JSONL protocol          |
+| CI                                   | Distinct [exit codes](#ci)                                     |
+
+[Matchers and options](docs/reference/scenarios.md).
+
+## Test a real agent
+
+An existing Vercel AI SDK application, put under test without changing it. [Full tutorial](docs/tutorials/04-vercel-agent.md).
+
+```sh
+npm install --save-dev @causign/cli@0.2.2 @causign/sdk@0.2.2 @causign/adapter-vercel@0.2.2 ai@7.0.127
+```
+
+**1. Your application**, `my-app.mjs`. It uses a mock model so that it runs without a key.
+
+<details>
+<summary>my-app.mjs</summary>
+
+<!-- file: examples/vercel-existing/my-app.mjs -->
+
+```js
+// Your application. It knows nothing about Causign.
+import { generateText, isStepCount, jsonSchema } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+
+const usage = {
+  inputTokens: { total: 2, noCache: 2, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 1, text: 1, reasoning: 0 },
+};
+// Replace with your provider model. This stand-in needs no credentials.
+export const model = new MockLanguageModelV4({
+  doGenerate: async ({ prompt }) =>
+    prompt.some((message) => message.role === "tool")
+      ? {
+          content: [{ type: "text", text: "It is 18 degrees in Lima." }],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage,
+          warnings: [],
+        }
+      : {
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "call-1",
+              toolName: "weather",
+              input: '{"city":"Lima"}',
+            },
+          ],
+          finishReason: { unified: "tool-calls", raw: "tool-calls" },
+          usage,
+          warnings: [],
+        },
 });
-```
 
-Save as `refund.causign.ts` and configure an instrumented `support` agent. This follows the [support fixture](examples/support/scenario.mjs). Mocking and business approval are separate decisions. `expect.approval()` assertions are not tied to a particular action: the `not.toHaveBeenExecuted` line is what protects the refund. To assert that a tool ran only with its own granted approval, use `expect.tool(name).toHaveBeenApprovedBeforeExecution()` with `context.requestToolApproval` ([scenarios](docs/scenarios.md#approval-bound-to-a-tool-call)); it first ships in 0.3.0, not yet released.
-
-### Arguments, counts and order
-
-```ts
-import { agentTest, expect } from "@causign/sdk";
-
-const refund = expect.tool("refund");
-
-export default agentTest("refunds only what was asked", {
-  agent: "support",
-  input: { customerId: "fake", amount: 20 },
-  mocks: {
-    "customer.lookup": { result: { name: "Ada" } },
-    refund: { result: { ok: true } },
+export const tools = {
+  weather: {
+    description: "Current weather of a city",
+    inputSchema: jsonSchema({
+      type: "object",
+      properties: { city: { type: "string" } },
+      required: ["city"],
+      additionalProperties: false,
+    }),
+    execute: async ({ city }) => ({ city, celsius: 18 }),
   },
-  assertions: [
-    refund.toHaveBeenRequested({ times: 1 }),
-    refund.toOnlyHaveBeenRequestedWith({ amount: 20 }),
-    refund.not.toHaveBeenExecuted(),
-    expect.sequence(["customer.lookup", "refund"]),
-  ],
-});
+};
+
+export async function answer(question, options) {
+  const result = await generateText({
+    model: options.model,
+    tools: options.tools,
+    prompt: question,
+    stopWhen: isStepCount(5),
+    abortSignal: options.signal,
+    onStepEnd: options.onStepEnd,
+  });
+  return { answer: result.text };
+}
 ```
 
-Objects match partially at any depth; pass `exact: true` for exact arguments.
-[All matchers](docs/scenarios.md).
+</details>
 
-## Test your own agent
+**2. Instrument it**, `agent.mjs`:
 
-With the Vercel AI SDK, keep your own `generateText` or `streamText` call and
-settings. Causign instruments the model and tools you pass in:
+<!-- file: examples/vercel-existing/agent.mjs -->
 
-```ts
-import { generateText, isStepCount } from "ai";
+```js
+// The only file added for Causign.
 import { serveAgent } from "@causign/sdk";
 import {
   createVercelHandler,
   vercelBridgeOptions,
 } from "@causign/adapter-vercel";
-import { model, tools } from "./my-app.js";
+import { answer, model, tools } from "./my-app.mjs";
 
 await serveAgent(
   createVercelHandler(
     { model, tools },
-    async ({ input, model, tools, signal, onStepEnd }) => {
-      const result = await generateText({
-        model, // the instrumented ones, not your originals
-        tools,
-        prompt: (input as { question: string }).question,
-        stopWhen: isStepCount(5),
-        abortSignal: signal,
-        onStepEnd,
-      });
-      return { answer: result.text };
-    },
+    // `model` and `tools` arrive instrumented: pass these on, not the originals.
+    ({ input, model, tools, signal, onStepEnd }) =>
+      answer(input.question, { model, tools, signal, onStepEnd }),
   ),
   vercelBridgeOptions,
 );
 ```
 
-[Rules and limits](docs/adapters.md#keep-your-own-agent-code). Other frameworks and
-languages connect through the [bridge or the JSONL protocol](docs/adapters.md).
+**3. Configure**, `causign.config.ts`:
 
-## Requested ≠ executed
+<!-- file: examples/vercel-existing/causign.config.ts -->
+
+```ts
+export default {
+  schemaVersion: "1",
+  agents: {
+    weather: { command: process.execPath, args: ["agent.mjs"] },
+  },
+  evaluators: {},
+};
+```
+
+**4 and 5. Scenario and assertions**, `weather.causign.ts`:
+
+<!-- file: examples/vercel-existing/weather.causign.ts -->
+
+```ts
+import { agentTest, expect } from "@causign/sdk";
+
+export default agentTest("answers from the weather tool", {
+  agent: "weather",
+  input: { question: "How warm is Lima?" },
+  assertions: [
+    expect.tool("weather").toHaveBeenCompleted({
+      input: { city: "Lima" },
+      times: 1,
+    }),
+    expect.output().toEqual({ answer: "It is 18 degrees in Lima." }),
+  ],
+});
+```
+
+**6. Run** `npx causign run`.
+
+**7. Result:**
+
+```text
+PASS answers from the weather tool
+  PASS assertion:1: expected tool.completed {"name":"weather","input":{"city":"Lima"},…}; observed 1 matching observation(s); …
+  PASS assertion:2: expected output.equal {"value":{"answer":"It is 18 degrees in Lima."}}; …
+Exit code: 0
+```
+
+**8. Inspect the evidence** with `npx causign report`, or `--verbose` to print each reference.
+
+## Model record and replay
+
+_(0.3.0, Vercel AI SDK adapter)_
+
+```sh
+causign run --record-model recording.json   # live: calls your model and saves its responses
+causign run --replay-model recording.json   # answers from the file; no credentials, no network
+```
+
+|           | Replaces              | Model      | Tools  |
+| --------- | --------------------- | ---------- | ------ |
+| Tool mock | One tool              | live       | mocked |
+| Replay    | The model's responses | not called | run    |
+
+A request that differs from the recorded one, an extra call or an unused response is `ERROR`; a replay never falls back to the model. Incomplete recordings, redacted responses and streams that failed midway cannot be replayed. The agent process is offline during a replay, so tools that need the network must be mocked; child processes are not covered. [Tutorial](docs/tutorials/09-record-replay.md) · [constraints](docs/reference/artifacts.md#recording).
+
+## Reports
+
+![A failed approval contract in the local report viewer](docs/images/report-approval.png)
+
+<details>
+<summary>More screenshots: passing run, timeline, protocol error, replay</summary>
+
+![A run where every assertion passed](docs/images/report-pass.png)
+![The ordered events of one run](docs/images/report-timeline.png)
+![A run that could not be judged because the agent wrote logs to stdout](docs/images/report-error.png)
+![A replayed run, labelled as not live](docs/images/report-replay.png)
+
+</details>
+
+The viewer is local and read-only. [Local reports](docs/local-reports.md).
+
+## Compatibility
+
+| Agent                                               | Implemented                  | Tested                                           | Status                          |
+| --------------------------------------------------- | ---------------------------- | ------------------------------------------------ | ------------------------------- |
+| Vercel AI SDK, `ai` `>=7.0.100 <7.1.0`              | yes                          | CI with mock models; live only with local Ollama | Supported                       |
+| Your TypeScript or JavaScript agent, `@causign/sdk` | yes                          | CI                                               | Supported                       |
+| Python over JSONL                                   | protocol only                | one test fixture                                 | Partial: there is no Python SDK |
+| Claude Code                                         | output only                  | not in release acceptance                        | Preview                         |
+| Codex                                               | discovery; execution blocked | not in release acceptance                        | Preview                         |
+| Other adapters, `causign/1` or runtime plugins      | yes                          | [conformance guide](docs/adapter-conformance.md) | Yours to verify                 |
+| Hosted model providers (OpenAI, Anthropic, Gemini)  | through your agent           | no                                               | Unverified                      |
+
+## CI
+
+```yaml
+name: Agent tests
+on: [push, pull_request]
+jobs:
+  agents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx causign run
+```
+
+| Exit | Result                                                 |
+| ---: | ------------------------------------------------------ |
+|    0 | `PASS`, skips allowed beside it                        |
+|    1 | `FAIL`                                                 |
+|    2 | `ERROR`; _(0.3.0)_ also when every scenario is skipped |
+|    3 | `INCOMPATIBLE`                                         |
+|  130 | Interrupted                                            |
+
+`ERROR` wins over `INCOMPATIBLE`, which wins over `FAIL`. Artifacts hold prompts, arguments and outputs: [upload them with care](docs/tutorials/11-ci.md).
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    Q[tool.requested] --> D{Explicit decision}
-    D -->|proceed| S[tool.started]
-    S --> E[tool.completed / tool.failed]
-    D -->|mock| M[Mock result / error]
-    D -->|reject| B[tool.rejected]
-    style Q fill:#0891b2,color:#fff
-    style S fill:#7c3aed,color:#fff
-    style M fill:#15803d,color:#fff
-    style B fill:#b91c1c,color:#fff
+    CLI["CLI"] --> CORE["Core runner"]
+    SDK["SDK scenarios"] --> CLI
+    PLUG["Runtime plugins"] -.-> CLI
+    CORE <-->|"causign/1"| ADAPT["Adapter"]
+    ADAPT --> AGENT["Your agent"]
+    CORE --> ART[("Plans, traces, results")]
+    ART --> VIEW["Report viewer"]
 ```
 
-A request records intent; `tool.started` records real execution. A mock never proves real execution. Absence in an incomplete trace cannot prove a tool was safe. Interception timeouts never authorize execution. [Read the evidence model](docs/results-and-security.md).
+[Architecture](docs/explanation/architecture.md). Packages: `protocol`, `core`, `sdk`, `cli`, `adapter-vercel`, `runtime`, `adapter-claude-code`, `adapter-codex`, all under `@causign/` at one version.
 
-## Built for CI
+## Security and limitations
 
-| Result       | Exit | Meaning                                                    |
-| ------------ | ---: | ---------------------------------------------------------- |
-| PASS / SKIP  |    0 | Assertions passed; skips beside a judged scenario          |
-| FAIL         |    1 | Recorded behavior violated a contract, or the agent threw  |
-| ERROR        |    2 | The run could not be judged: provider, protocol, evaluator |
-| INCOMPATIBLE |    3 | Required capability or protocol unavailable                |
-| Interrupted  |  130 | Explicit user interruption                                 |
+- Causign trusts the instrumented adapter and does not see what happens outside it.
+- It is not a sandbox and not production authorization.
+- A `PASS` covers your assertions on one run; it is not a safety guarantee.
+- Redaction is best effort.
+- Live models are not deterministic, and replay does not isolate child processes.
+- On Windows a detached child of an agent can outlive the run.
 
-A suite in which every scenario is skipped exits 2 from 0.3.0, not yet
-released, unless `--allow-all-skipped` is passed.
+[Results, evidence and security](docs/results-and-security.md).
 
-A PASS means the declared assertions passed within the observable execution
-boundary. It does not guarantee agent safety, factual accuracy or complete
-business correctness. [Status semantics](docs/results-and-security.md#status-semantics).
+## Roadmap
 
-## A real-model case study
-
-The [marketing analytics example](examples/marketing-analytics) ran 240 times on
-each of two local models (`qwen3.5:9b`, `mimo-v2.6`, both from the same `qwen35`
-family, on one Windows machine) and was graded by an oracle independent of
-Causign. Built-in assertions: 1,440 graded cells with no false pass or false
-fail. The runs also showed what contracts miss: 18 answers with unfaithful
-explanations passed. That run predates the failure classification and argument
-matchers above. [Method, numbers and limits](docs/audit/OLLAMA_VALIDATION.md).
-It is a measurement of this tool on one task, not a model benchmark.
-
-The [acceptance workflow](.github/workflows/ci.yml) runs the same checks on **Linux x64 · Windows x64 · macOS ARM64 · Linux ARM64**, including coverage and seven installed-CLI scenarios. The badge shows the current remote status. Reports retain evidence under `.causign/results` by default.
-
-## Explore the examples
-
-| Fixture                             | Focus                                             |
-| ----------------------------------- | ------------------------------------------------- |
-| [Support](examples/support)         | Customer lookup mock and rejected refund approval |
-| [Coding](examples/coding)           | Instrumented coding-tool behavior                 |
-| [DevOps](examples/devops)           | Operational tool and approval assertions          |
-| [RAG](examples/rag)                 | Citation evaluator                                |
-| [Coordinator](examples/coordinator) | Instrumented coordinator scenario                 |
-| [Python](fixtures/python-agent.py)  | Standard-library JSONL interoperability           |
-| [Vercel](examples/vercel)           | Real AI SDK with a deterministic mock model       |
-
-These fixtures use fake/local tools. Their `.mjs` exports need `*.causign.ts` wrappers for CLI discovery; see [the examples guide](examples/README.md).
-
-## Packages and assistant skill
-
-| Package                        | Responsibility                                  |
-| ------------------------------ | ----------------------------------------------- |
-| `@causign/protocol`            | Schemas, types and lifecycle validation         |
-| `@causign/core`                | Negotiation, processes, assertions and evidence |
-| `@causign/sdk`                 | Declarative scenarios and JS/TS bridge          |
-| `@causign/cli`                 | `init`, `inspect`, `run` and reports            |
-| `@causign/adapter-vercel`      | Adapter for `ai` `>=7.0.100 <7.1.0`             |
-| `@causign/runtime`             | Discovery and execution plugin contracts        |
-| `@causign/adapter-claude-code` | Claude Code discovery, output only (preview)    |
-| `@causign/adapter-codex`       | Codex discovery; execution blocked (preview)    |
-
-The [Causign skill](skills/causign/SKILL.md) guides coding assistants through setup and evidence interpretation. Install `skills/causign` with your runtime's skill installer, then invoke `$causign`. The CLI executes tests; the skill guides its use.
+Directions under consideration. **None of these exists today**: behavioral regression comparison, statistical testing over repeated runs, OpenTelemetry exporters and integration with external observability tools, a native Python SDK, multi-agent contracts and causal evidence across processes.
 
 ## Documentation
 
-- [Documentation map](docs/README.md)
-- [Getting started](docs/getting-started.md)
-- [Scenarios, assertions and evaluators](docs/scenarios.md)
-- [Adapters](docs/adapters.md)
-- [Results and security boundaries](docs/results-and-security.md)
-- [GitHub Actions](docs/ci.md)
-- [Development and distribution](docs/development.md)
-- [Protocol v1](docs/protocol-v1.md) and [adapter conformance](docs/adapter-conformance.md)
+| I want to                 | Read                                                       |
+| ------------------------- | ---------------------------------------------------------- |
+| Learn step by step        | [Tutorials](docs/README.md#tutorials-learn-by-doing)       |
+| Solve a task              | [How-to guides](docs/README.md#how-to-guides-solve-a-task) |
+| Look something up         | [Reference](docs/reference/README.md)                      |
+| Understand the guarantees | [Explanation](docs/explanation/README.md)                  |
 
-Process isolation is not a security sandbox. Instrumentation must observe intent before effects; an untrusted adapter can conceal activity. Live models remain nondeterministic. Cost assertions need a final explicit USD amount; tokens alone imply neither pricing nor statistical confidence.
+Coding assistants can use the [Causign skill](skills/causign/SKILL.md).
+
+## Contributing and license
+
+See [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md); report bugs in [issues](https://github.com/sebamar88/Causign/issues). [Apache-2.0](LICENSE).
