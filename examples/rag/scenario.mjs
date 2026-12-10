@@ -1,4 +1,4 @@
-import { agentTest, expect } from "../../packages/sdk/dist/index.js";
+import { agentTest, expect } from "@causign/sdk";
 export default agentTest("structured retrieval", {
   agent: "rag",
   input: "question",

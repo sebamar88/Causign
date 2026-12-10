@@ -1,4 +1,4 @@
-import { serveAgent } from "../../packages/sdk/dist/index.js";
+import { serveAgent } from "@causign/sdk";
 await serveAgent(async (_, context) => {
   try {
     context.rejectTool("deploy", null, {

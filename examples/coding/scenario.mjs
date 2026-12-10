@@ -1,4 +1,4 @@
-import { agentTest, expect } from "../../packages/sdk/dist/index.js";
+import { agentTest, expect } from "@causign/sdk";
 export default agentTest("fake deletion blocked", {
   agent: "coding",
   input: { path: "fake.txt" },

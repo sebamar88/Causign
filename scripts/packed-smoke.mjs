@@ -119,26 +119,6 @@ await cp(join(root, "examples"), join(consumer, "examples"), {
 await cp(join(root, "fixtures"), join(consumer, "fixtures"), {
   recursive: true,
 });
-for (const folder of ["support", "coding", "devops", "rag", "coordinator"])
-  for (const file of ["agent.mjs", "scenario.mjs", "evaluator.mjs"]) {
-    const path = join(consumer, "examples", folder, file);
-    try {
-      const source = (await readFile(path, "utf8")).replaceAll(
-        "../../packages/sdk/dist/index.js",
-        "@causign/sdk",
-      );
-      assert(
-        !source.includes("../../packages/"),
-        "Consumer uses installed packages",
-      );
-      await writeFile(
-        path,
-        source.replaceAll("../../packages/sdk/dist/index.js", "@causign/sdk"),
-      );
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
-  }
 await runBuiltAcceptanceSuite({
   base: consumer,
   bin: join(consumer, "node_modules/@causign/cli/dist/bin.js"),
