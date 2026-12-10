@@ -1,133 +1,176 @@
 # 0.3.0 release report
 
-2026-12-10. Branch `release/v0.3.0`, from `main` at `2fa2e2f`. Not pushed, not
-published, version still `0.2.2`. Baseline: [BASELINE.md](BASELINE.md). Plan:
+2026-12-10. Branch `release/v0.3.0`, from `main` at `2fa2e2f`. Draft pull request
+[#18](https://github.com/sebamar88/Causign/pull/18). Not merged, not published,
+version still `0.2.2`. Baseline: [BASELINE.md](BASELINE.md). Plan:
 [implementation plan](../../designs/2026-12-10-v0.3.0-implementation-plan.md).
 Release notes and migration: [release-0.3.0.md](../../release-0.3.0.md).
 
 ## Verification
 
-Code at `04289ff`.
+Code at `1725141`.
 
-| Gate                                  | Result                                                                       |
-| ------------------------------------- | ---------------------------------------------------------------------------- |
-| `pnpm install --frozen-lockfile`      | pass                                                                         |
-| `check:generated`, lint, typecheck    | pass                                                                         |
-| Prettier, excluding local `.claude/`  | pass                                                                         |
-| Tests, Windows 11, Node 26.13.1       | 768 passed, 4 skipped                                                        |
-| Tests, Linux (Docker), Node 22        | 765 passed, 7 skipped                                                        |
-| `test:packed` (8 archives, offline)   | pass                                                                         |
-| `pnpm audit`                          | no known vulnerabilities (baseline: 20)                                      |
-| `git diff --check`, `git fsck --full` | clean (dangling objects only)                                                |
-| Documentation examples with imports   | type-check, except one fragment and one that imports the reader's own module |
-| CI (macOS, ARM64, Node 24)            | **not run**: the branch is not pushed                                        |
+| Gate                                       | Result                                  |
+| ------------------------------------------ | --------------------------------------- |
+| `pnpm install --frozen-lockfile`           | pass                                    |
+| `check:generated`, lint, typecheck         | pass                                    |
+| Prettier, excluding local tool folders     | pass                                    |
+| Tests, Windows 11, Node 26.13.1            | 829 passed, 6 skipped                   |
+| Tests, Linux (Docker), Node 22             | 828 passed, 7 skipped                   |
+| `test:packed` (8 archives, offline)        | pass                                    |
+| `pnpm audit`                               | no known vulnerabilities (baseline: 20) |
+| `git diff --check`, `git fsck --full`      | clean (dangling objects only)           |
+| Report viewer in a real browser (Chromium) | pass after two fixes, see below         |
 
-Coverage with Vitest 4: lines 74.37, branches 67.46, functions 73.51. The
-baseline (lines 80.27) was measured with Vitest 3.2.4 and is not comparable.
-Measured with Vitest 3.2.4 on this branch before the last changes, lines were
-77.93: **a real drop of about 2.3 points**. Code that runs in child processes is
-not measured. No coverage threshold was changed.
+Skipped tests are platform conditions: POSIX-only signal and process group tests
+on Windows, Windows-only ones on Linux, and the Python adapter where
+`CAUSIGN_PYTHON` is not set.
+
+### CI
+
+| Commit    | Run                                                                          | Result                                                         |
+| --------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `d15ee3a` | [48626073922](https://github.com/sebamar88/Causign/actions/runs/48626073922) | 8 of 8 pass                                                    |
+| `d0e5ac5` | [48629615266](https://github.com/sebamar88/Causign/actions/runs/48629615266) | failed: a test fixture exceeded the SDK output buffer on Linux |
+| `2241838` | [48630431260](https://github.com/sebamar88/Causign/actions/runs/48630431260) | 8 of 8 pass                                                    |
+
+The eight jobs: Ubuntu x64 (Node 22 and 24.21.0), Ubuntu ARM64, Windows (Node 22
+and 24.21.0), macOS ARM64, and the AI SDK floor (`7.0.100` and `~7.0.100`). Runs
+for later commits are on the pull request.
+
+### Coverage
+
+Same engine (Vitest 4.1.12), configuration, platform and Node version.
+
+|                  | Lines | Branches | Functions | Statements |
+| ---------------- | ----- | -------- | --------- | ---------- |
+| `main` `2fa2e2f` | 76.43 | 69.74    | 76.38     | 74.68      |
+| This branch      | 75.78 | 68.85    | 76.20     | 74.07      |
+
+The remaining difference is code that acceptance tests run from `dist` in child
+processes, which the measurement does not see. The drop reported earlier
+compared two coverage engines. No threshold was changed.
 
 ## Independent review
 
-Two reviewers with separate contexts attacked the branch by running code with
-simulated models and synthetic secrets. All reproduced findings were fixed,
-each with a failing test first. **The fixes were not reviewed again by an
-independent reviewer.**
+Reviewers with separate contexts attacked the branch by running code with
+simulated models and synthetic secrets. Each fix has a test that failed first.
 
-| ID   | Severity | Finding                                                                | Resolution                                     | Test                    |
-| ---- | -------- | ---------------------------------------------------------------------- | ---------------------------------------------- | ----------------------- |
-| R-01 | P1       | A declared provider failure hid an undeclared one and passed           | every failed call must be declared             | `v030-provider-failure` |
-| R-02 | P1       | A stream that failed midway replayed as the error alone and could pass | not replayable                                 | `v030-replay`           |
-| R-03 | P2       | A replay reached the provider through the original model object        | the call ends the run                          | `v030-replay`           |
-| S-01 | P2       | Redaction rules skipped when the agent failed before the handshake     | applied there too                              | `v030-redaction-review` |
-| S-02 | P2       | Model names in results were not redacted                               | redacted                                       | `v030-redaction-review` |
-| S-03 | P2       | A value learned in one scenario stayed in the artifacts of others      | applied across the suite                       | `v030-redaction-review` |
-| S-04 | P3       | A request digest lets a short secret in a prompt be guessed            | removed from traces; documented for recordings | `v030-replay`           |
-| S-05 | P3       | A rule could rewrite fingerprints in plans only                        | own digests are left alone                     | `v030-redaction-review` |
-| S-06 | P3       | Rules did not learn from agent arguments                               | learned                                        | `v030-redaction-review` |
-| S-07 | P3       | An empty prefix passed through `RunOptions` exhausted memory           | rules are validated                            | `v030-redaction-review` |
-| S-08 | P3       | Escaped spellings on stderr were not matched                           | decoded                                        | `v030-redaction-review` |
+### First review
 
-## Finding status
+Eleven findings (R-01 to R-03, S-01 to S-08), all fixed. See commit `04289ff`
+and the `v030-redaction-review`, `v030-replay` and `v030-provider-failure`
+tests.
 
-| Finding | State                                                                                           |
-| ------- | ----------------------------------------------------------------------------------------------- |
-| AUD-03  | fixed; breaking exit code                                                                       |
-| AUD-06  | `inheritEnv` and `config.redaction`; best effort, opt-in                                        |
-| AUD-07  | fixed                                                                                           |
-| AUD-08  | `expectedProviderFailures`                                                                      |
-| AUD-05  | open: local Ollama only                                                                         |
-| V3-06   | fixed                                                                                           |
-| V3-12   | fixed on POSIX; **open on Windows**                                                             |
-| V3-13   | messages, `--version`, discovery guide, adapter example fixed; per-command help and others open |
-| V3-14   | open                                                                                            |
-| V3-10   | open: owner actions (branch protection, advisory)                                               |
+### Second review: protocol, replay, security, packaging
 
-Found here and also fixed: the late-request report could be dropped when the
-output buffer was full; object keys that collided after redaction overwrote
-each other; a prerelease would have been published under the `latest` tag.
+| ID               | Severity | Finding                                                         | State                                            |
+| ---------------- | -------- | --------------------------------------------------------------- | ------------------------------------------------ |
+| A-1              | P1       | A replayed provider failure was classified differently          | fixed                                            |
+| B-1              | P1       | A second model object made a live call during a replay          | fixed                                            |
+| A-2, B-4, D-3    | P2, P3   | Late original-model call, swallowed failure, redaction priority | fixed                                            |
+| A-3              | P2       | A declared failure that escaped was `ERROR`, not `FAIL`         | fixed                                            |
+| B-2, B-3, B-5    | P2       | Frame limit, error fidelity, recording directory                | fixed                                            |
+| B-6              | P3       | Calls are matched by position                                   | accepted: fails safe                             |
+| C-1, C-2, C-3    | P2, P3   | Escaped token and related redaction gaps                        | fixed                                            |
+| C-4              | P2       | `SIGTERM`/`SIGHUP` left agents running                          | fixed; `SIGKILL` of the runner cannot be handled |
+| C-5              | P3       | A reused process id could be signalled                          | accepted: found by reading, not reproduced       |
+| C-6              | P3       | A secret learned late is still part of an earlier digest        | documented                                       |
+| C-7              | P2       | Publishing a lower stable version moves `latest` back           | **open**: publication policy                     |
+| C-8              | P2       | Published archives are rebuilt, not the tested ones             | **open**: publication policy, predates 0.3.0     |
+| D-1, D-2, D-4..8 | P2, P3   | Viewer labels replays, CLI messages, types and documentation    | fixed                                            |
 
-## Model record and replay
+### Re-review of the replay fixes
 
-Verified with simulated providers: generate and stream with tool calls,
-changed request, extra call, unused response, redacted response, recorded
-outage, tampered file, adapter without the capability. The provider call count
-during replay is checked from a file the fake provider writes.
+The two P1 fixes were reviewed again, and each round of fixes after that.
+
+| ID       | Severity | Finding                                                            | State                                      |
+| -------- | -------- | ------------------------------------------------------------------ | ------------------------------------------ |
+| V-1, V-2 | P1       | `generateObject` or per-call telemetry in a tool reached the model | fixed                                      |
+| V-3      | P2       | The call was reported after it reached the provider                | fixed                                      |
+| V-4      | P2       | An application that fetches or exports telemetry gets `ERROR`      | intended and documented: replay is offline |
+| V-5      | P2       | Three unusual error shapes replayed differently                    | fixed                                      |
+| V-6      | P3       | Diagnostic said the run went on when it did not                    | fixed                                      |
+| V-7      | P1       | A `fetch` taken before the replay reached the provider             | fixed                                      |
+| V-8      | P1       | A library replacing the dispatcher lifted the block                | fixed: sockets are refused instead         |
+| V-9      | P2       | The block broke `compose` on the dispatcher                        | fixed                                      |
+
+The last round, at `1725141`, reproduced no further finding inside the
+documented limits. It ran on Node 26.13.1; Node 22 is covered by the test suite.
+
+## Report viewer
+
+Checked in Chromium with artifacts from the packed CLI installed in an empty
+project: `PASS`, `FAIL`, `ERROR`, `INCOMPATIBLE`, `SKIP`, a late request, a
+recorded and a replayed run, artifacts written by `0.2.2`, a truncated artifact,
+and a 390 px viewport. Replayed runs are labelled and show no duration. Found and
+fixed (`2241838`): diagnostics were listed twice, and a report that failed to load
+kept the previous scenario count. The only console error is a missing favicon.
+
+## Windows processes
+
+A child of a Node agent ends with it. A `detached` child, or a child of a non-Node
+process, can survive, and the run can pass without a diagnostic if it holds no
+output pipe. A strict mode would only catch pipe holders, so none was added. The
+cases are tabled in [results and security](../../results-and-security.md).
 
 ## Provider validation
 
-| Provider                  | Evidence | Result                                                              |
-| ------------------------- | -------- | ------------------------------------------------------------------- |
-| Simulated (AI SDK mocks)  | test     | covered above                                                       |
-| Ollama `qwen3.5:9b`       | real     | tool calls and replay agree; structured output `FAIL`; no streaming |
-| Ollama `mimo-v2.6`        | real     | same                                                                |
-| Provider unreachable      | real     | `ERROR provider-unavailable`                                        |
-| OpenAI, Anthropic, Gemini | none     | **pending**: needs credentials and authorization to spend           |
+| Provider                | Tested live                  | With mocks                 | Status                                                |
+| ----------------------- | ---------------------------- | -------------------------- | ----------------------------------------------------- |
+| Harness `mock` provider | no                           | yes, in CI (5 cases)       | tool calls, stream, structured output, replay agree   |
+| Ollama `qwen3.5:9b`     | yes, before the replay fixes | not applicable             | tool calls and replay agree; structured output `FAIL` |
+| Ollama `mimo-v2.6`      | yes, before the replay fixes | not applicable             | same                                                  |
+| OpenAI                  | no                           | no provider-specific mocks | **unverified**                                        |
+| Anthropic               | no                           | no provider-specific mocks | **unverified**                                        |
+| Gemini                  | no                           | no provider-specific mocks | **unverified**                                        |
 
-The structured output failure is the example Ollama model ignoring the response
-format. Evidence: [evidence](evidence). Harness: `scripts/provider-validation`.
-
-## Security and privacy
-
-- Redaction and `inheritEnv` reduce exposure; neither is a guarantee, and
-  `inheritEnv` is not a sandbox. Limits are in
-  [results and security](../../results-and-security.md).
-- Recordings hold model responses and request digests. Treat them as sensitive.
-- Only calls through the instrumented model are replayed. Another model object,
-  tools and evaluators can still reach the network.
-- The recording digest detects accidental changes. It is not a signature.
+No paid call was made. Harness: `scripts/provider-validation`. Evidence:
+[evidence](evidence).
 
 ## Compatibility
 
 Run on Windows against the published `0.2.2` packages: new runner with old
 adapter works, and new features return `INCOMPATIBLE`; old runner with new
-adapter works. New artifacts need a 0.3.0 reader. The table is in the release
-notes.
+adapter works. New artifacts need a 0.3.0 reader. The table and the breaking
+changes are in the [release notes](../../release-0.3.0.md).
 
-Breaking: all-skipped exit code, required `requestToolApproval` on
-`AgentContext`, `.not` typos no longer compile, POSIX process group, late
-requests are `ERROR`, an empty `times` bound is rejected.
+## Release governance
+
+- A draft pull request publishes nothing: publishing runs only on a push to
+  `main` or a manual run, and CI has read-only permissions.
+- Merging `main` publishes every version npm lacks, after acceptance passes. With
+  all packages at `0.2.2` a merge publishes nothing.
+- A prerelease goes to the `next` tag.
+
+Proposals, **not applied** because they change publication policy:
+
+1. Publish only from a tag or a manual run, so that merging and releasing are
+   separate, authorized steps.
+2. Require a reviewer on the `prd` environment, if it does not already.
+3. Move `latest` only forward (C-7).
+4. Publish the archives that acceptance tested (C-8).
 
 ## Remaining limitations
 
-- Without `expectedProviderFailures`, a failure the agent swallows is not
-  reported when a later or concurrent model call succeeds. This predates 0.3.0.
-- `executePlan` copies the identity metadata of the plan it is given.
-- `onPlan` and `onTrace` see artifacts before later scenarios reveal secrets;
-  embedders must call `redactArtifacts`.
+- A replay does not cover child processes, worker threads, UDP, native add-ons
+  or connections opened before it started.
+- A call that disables the AI SDK telemetry is not detected while recording.
+- Without `expectedProviderFailures`, a failure the agent swallows does not
+  change the verdict; it appears as `model-call-failed`.
 - Windows can leave an agent's child processes running.
+- Redaction is best effort and `inheritEnv` is not a sandbox.
 - Effects that bypass `callTool` stay invisible.
+- Not rerun after the last replay changes: live Ollama.
 
 ## Decisions
 
-| Decision          | Verdict   | Why                                                                                    |
-| ----------------- | --------- | -------------------------------------------------------------------------------------- |
-| Pull request      | **GO**    | local gates pass                                                                       |
-| Merge             | **NO-GO** | CI has not run on this branch and nobody has reviewed it                               |
-| Release candidate | **NO-GO** | needs the merge conditions and an authorized version change; `0.3.0-rc.1` is advisable |
-| Public release    | **NO-GO** | no hosted provider validation; review fixes not re-reviewed                            |
-| Production        | **NO-GO** | developer preview: not a sandbox, redaction is best effort                             |
+| Decision             | Verdict   | Why                                                                         |
+| -------------------- | --------- | --------------------------------------------------------------------------- |
+| Merge                | **NO-GO** | needs the owner's review and a green CI on the final commit                 |
+| Release `0.3.0-rc.1` | **NO-GO** | needs the merge, an authorized version change and a decision on C-7 and C-8 |
+| Public `0.3.0`       | **NO-GO** | no hosted provider validation; no feedback from a release candidate         |
+| Production readiness | **NO-GO** | developer preview: not a sandbox, redaction is best effort                  |
 
 ## Roadmap to 0.4.0
 
