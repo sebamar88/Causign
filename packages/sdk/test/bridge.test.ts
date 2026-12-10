@@ -504,7 +504,7 @@ describe("agent bridge", () => {
 // A runner that is slow to read must not turn a late request into silence.
 it("reports a late request even when the output buffer is full", async () => {
   const lines: string[] = [];
-  let release: (() => void)[] = [];
+  const release: (() => void)[] = [];
   let holding = false;
   const output = new Writable({
     write(chunk, _encoding, callback) {
@@ -554,7 +554,9 @@ it("reports a late request even when the output buffer is full", async () => {
   holding = false;
   for (let n = 0; n < 10; n++) {
     release.splice(0).forEach((callback) => callback());
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
   }
   expect(lines.join("")).toContain('"tool.requested"');
   input.end();

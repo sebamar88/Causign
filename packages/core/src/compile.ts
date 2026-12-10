@@ -12,9 +12,9 @@ import {
   type EvaluatorConfiguration,
   type RunPlan,
   type NegotiationResult,
-  type JsonValue,
 } from "@causign/protocol";
 import { resolveConfiguration } from "./config.js";
+import { canonical } from "./identity.js";
 import {
   redactAgent,
   redactDefinition,
@@ -66,14 +66,6 @@ function freeze<T>(value: T): T {
     Object.freeze(value);
   }
   return value;
-}
-function canonical(value: JsonValue): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  return `{${Object.keys(value)
-    .sort()
-    .map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`)
-    .join(",")}}`;
 }
 /** The schema cannot express these, and either one yields an assertion that
  * cannot fail. Applied to scenarios and to plans that arrive ready-made. */

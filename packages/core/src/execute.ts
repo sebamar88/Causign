@@ -46,6 +46,9 @@ import {
   redactText,
   redactRaw,
   redactPlan,
+  redactAgent,
+  redactDefinition,
+  redactEvaluators,
   redactResult,
   redactTrace,
   environmentSecrets,
@@ -53,6 +56,7 @@ import {
   learnSecrets,
 } from "./redact.js";
 import { scenarioStatus } from "./results.js";
+import { buildId, fingerprint, modelsOf } from "./identity.js";
 export { suiteExitCode } from "./results.js";
 export { runSuite } from "./suite.js";
 export interface RunOptions {
@@ -112,6 +116,7 @@ class Deadline {
   }
 }
 interface Context {
+  adapter: { name: string; version: string };
   session: ProtocolSession;
   iterator: AsyncIterator<import("./transport/jsonl.js").ReceivedFrame>;
   deadline: Deadline;
@@ -215,7 +220,8 @@ async function handshake(
       if (ack.value.message.type !== "adapter.configured")
         throw new Error("Expected adapter.configured");
     }
-    return { context: { session, iterator, deadline }, ready };
+    const { adapter } = ready.payload;
+    return { context: { adapter, session, iterator, deadline }, ready };
   } catch (e) {
     deadline.dispose();
     throw e;
@@ -223,7 +229,11 @@ async function handshake(
 }
 const stamped = (result: ScenarioResult): ScenarioResult => ({
   ...result,
-  metadata: { ...result.metadata, "causign.version": causignVersion },
+  metadata: {
+    ...result.metadata,
+    "causign.version": causignVersion,
+    "causign.build": buildId(),
+  },
 });
 export async function runScenario(
   def: ScenarioDefinition,
@@ -300,6 +310,19 @@ async function runScenarioWith(
     const plan = validatePlan({
       ...negotiated.plan,
       limits: { ...negotiated.plan.limits, ...options.limits },
+      metadata: {
+        ...negotiated.plan.metadata,
+        "causign.build": buildId(),
+        "causign.adapter": { ...context.adapter },
+        // Of the redacted forms: no secret takes part in a saved hash.
+        "causign.scenario": fingerprint(
+          redactDefinition(prepared.definition, secrets),
+        ),
+        "causign.configuration": fingerprint({
+          agent: redactAgent(prepared.agent, secrets),
+          evaluators: redactEvaluators(prepared.evaluators, secrets),
+        }),
+      },
     });
     const registry =
       options.evaluatorRegistry ??
@@ -696,6 +719,7 @@ async function executeConfigured(
     options.evaluatorRegistry ?? {},
   );
   assertions.push(...unmockedViolation(trace));
+  const models = modelsOf(trace);
   // An evaluator may quote something the run itself never recorded.
   learnSecrets(secrets, assertions, options.redaction);
   const result: ScenarioResult = {
@@ -704,6 +728,18 @@ async function executeConfigured(
     planId: plan.id,
     runId,
     traceId: trace.id,
+    metadata: {
+      // What the plan describes, and what actually answered this time.
+      ...Object.fromEntries(
+        ["causign.scenario", "causign.configuration"].flatMap((key) =>
+          plan.metadata && Object.hasOwn(plan.metadata, key)
+            ? [[key, plan.metadata[key]!]]
+            : [],
+        ),
+      ),
+      "causign.adapter": { ...context.adapter },
+      ...(models.length ? { "causign.models": models } : {}),
+    },
     status: violated(plan, assertions)
       ? "FAIL"
       : scenarioStatus(

@@ -20,6 +20,24 @@ decisions; traces are facts; assertions are claims with message/operation, metri
 or evaluator evidence. Inputs/outputs and diagnostics may contain sensitive data;
 choose artifact visibility and retention appropriate to your project.
 
+### Identity of a run
+
+From 0.3.0, not yet released, plans and results also record in `metadata`:
+
+| Key                     | Meaning                                                     |
+| ----------------------- | ----------------------------------------------------------- |
+| `causign.build`         | Digest of the built `@causign/core` and `@causign/protocol` |
+| `causign.adapter`       | Name and version the adapter declared                       |
+| `causign.scenario`      | Digest of the scenario                                      |
+| `causign.configuration` | Digest of the agent entry and its evaluators                |
+| `causign.models`        | Providers and models the adapter reported (results only)    |
+
+Digests are SHA-256 of JSON with sorted keys, computed after redaction, so no
+secret value takes part. The configuration holds paths, so it differs between
+checkouts. A missing key means unknown, as in artifacts from earlier versions.
+None of this makes a live run reproducible: a provider can change what it serves
+under one model name.
+
 ## Status semantics
 
 | Status         | Meaning                                                               |
