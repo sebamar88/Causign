@@ -48,9 +48,7 @@
       "name": "provider unreachable",
       "status": "ERROR",
       "oracle": "agrees",
-      "diagnostics": [
-        "provider-unavailable: fetch failed"
-      ]
+      "diagnostics": ["provider-unavailable: fetch failed"]
     }
   ]
 }

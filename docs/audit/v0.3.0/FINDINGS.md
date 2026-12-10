@@ -9,6 +9,9 @@ node docs/audit/v0.3.0/repro/run.mjs
 
 **Evidence labels.** _Run_ means the coordinator executed it. _Reviewer_ means an independent reviewer executed it and the coordinator did not. _Code_ means read from source only.
 
+This register describes `665ff19`. For what is fixed since, see the
+[release report](RELEASE_REPORT.md#finding-status).
+
 ## Status of the external hypotheses
 
 | ID     | Hypothesis                                   | Classification      | Assessed | Preliminary |
