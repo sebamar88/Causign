@@ -50,6 +50,16 @@ describe("recorded errors", () => {
       }),
     ],
     ["a thrown string", "plain"],
+    [
+      "a thrown object that only looks like a timeout",
+      { name: "TimeoutError" },
+    ],
+    [
+      "a primitive link that ends the chain",
+      Object.assign(new Error("e", { cause: { status: 429 } }), {
+        lastError: "boom",
+      }),
+    ],
   ])("classify after a replay as before: %s", (_name, error) => {
     expect(providerFailure(roundTrip(error)).code).toBe(
       providerFailure(error).code,

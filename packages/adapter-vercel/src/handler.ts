@@ -9,12 +9,7 @@ import {
 import { observeModel, type VercelModel } from "./events.js";
 import { validateTools, wrapTools } from "./tools.js";
 import { createRequestLedger } from "./requests.js";
-import {
-  allowNetworkInTools,
-  closeProviders,
-  instrumented,
-  watchModelCalls,
-} from "./guard.js";
+import { closeProviders, instrumented, watchModelCalls } from "./guard.js";
 
 export interface VercelAgentRun {
   input: JsonValue;
@@ -69,7 +64,7 @@ export function createVercelHandler(
       output = await run({
         input,
         model: observed.model,
-        tools: replaying ? allowNetworkInTools(wrapped) : wrapped,
+        tools: wrapped,
         signal: context.signal,
         context,
         onStepEnd: (step) =>

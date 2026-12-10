@@ -4,6 +4,7 @@
 import { appendFileSync } from "node:fs";
 import {
   APICallError,
+  generateObject,
   generateText,
   isStepCount,
   jsonSchema,
@@ -139,16 +140,38 @@ const tools = {
     execute: async ({ id }) => {
       // A tool may use the network; mock it if it has effects.
       if (mode === "toolFetch") await (await fetch("data:,ok")).text();
+      // A closed local port: nothing is reachable, but the attempt is made.
+      if (mode === "toolNetwork")
+        await fetch("http://127.0.0.1:45999").catch(() => {});
+      const sub = another(true);
+      if (mode === "objectInTool")
+        await generateObject({
+          model: sub,
+          output: "no-schema",
+          prompt: "x",
+          maxRetries: 0,
+        }).catch(() => {});
+      if (mode === "noTelemetryInTool")
+        await generateText({
+          model: sub,
+          prompt: "x",
+          maxRetries: 0,
+          telemetry: { isEnabled: false },
+        }).catch(() => {});
       return `record ${id}`;
     },
   },
 };
 const original = model;
+/** Nothing listens there; a replay must not even get this far. */
+const refused = (error) => {
+  if (!(error instanceof TypeError)) throw error;
+};
 /** Another model object, as an application builds for a side task. */
 const another = (transport) =>
   new MockLanguageModelV4({
     doGenerate: async () => {
-      if (transport) await fetch("data:,provider");
+      if (transport) await fetch("http://127.0.0.1:45999").catch(refused);
       appendFileSync(log, "provider called\n");
       return {
         content: [{ type: "text", text: "summary" }],
@@ -196,7 +219,7 @@ await sdk.serveAgent(
         return { reply: first.text };
       }
       if (mode === "appFetch") {
-        await fetch("data:,application").catch(() => {});
+        await fetch("http://127.0.0.1:45999").catch(() => {});
         return {
           reply: (await generateText({ ...options, onStepEnd })).text,
         };

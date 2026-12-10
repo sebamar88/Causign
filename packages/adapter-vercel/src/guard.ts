@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { registerTelemetry, type ToolSet } from "ai";
+import { registerTelemetry } from "ai";
 import type { AgentContext } from "@causign/sdk";
 import type { VercelModel } from "./events.js";
 
@@ -8,7 +8,6 @@ import type { VercelModel } from "./events.js";
  * by the handler must not reach a provider either. */
 
 const modelCall = new AsyncLocalStorage<{ instrumented: boolean }>();
-const toolCall = new AsyncLocalStorage<true>();
 let report: (() => void) | undefined;
 let registered = false;
 
@@ -41,8 +40,9 @@ export function watchModelCalls(context: AgentContext): void {
   });
 }
 
-/** A replay reaches no provider: not through the original model object, and not
- * through any other client built on `fetch`. Tools keep the network. */
+/** A replay is offline: not the original model object, and no `fetch` except
+ * `data:`, inside tools too. A provider reached from a tool looks like any other
+ * request. `node:http` and other transports are not covered. */
 export function closeProviders(
   model: VercelModel,
   context: AgentContext,
@@ -55,28 +55,9 @@ export function closeProviders(
       );
   const open = globalThis.fetch;
   globalThis.fetch = async (input, init) =>
-    toolCall.getStore()
+    String(input instanceof Request ? input.url : input).startsWith("data:")
       ? open(input, init)
       : context.unobservable!(
-          "Model replay: network access outside a tool, which could reach a model provider. Move it into a tool",
+          "Model replay: network access, which could reach a model provider. Mock the tool that needs it, or turn off what sends it",
         );
-}
-
-export function allowNetworkInTools(tools: ToolSet): ToolSet {
-  return Object.fromEntries(
-    Object.entries(tools).map(([name, tool]) => {
-      const execute = tool.execute as
-        ((...args: unknown[]) => unknown) | undefined;
-      return [
-        name,
-        execute
-          ? {
-              ...tool,
-              execute: (...args: unknown[]) =>
-                toolCall.run(true, () => execute.apply(tool, args)),
-            }
-          : tool,
-      ];
-    }),
-  ) as ToolSet;
 }

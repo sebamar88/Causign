@@ -268,10 +268,11 @@ Limits:
   call that the AI SDK makes through any other model ends the run as `ERROR`,
   while recording and while replaying. A call that replaces or disables the AI
   SDK's telemetry is not seen by this check.
-- During a replay, `fetch` works only inside a tool. Application code that uses
-  it elsewhere, for example to retrieve documents, ends the run as `ERROR`; move
-  that work into a tool. Clients that do not use `fetch`, and tools themselves,
-  still reach the network; mock tools that have external effects.
+- A replay is offline for `fetch`, inside tools too; only `data:` URLs work.
+  Any other request ends the run as `ERROR`, even if the application catches the
+  failure. Mock a tool that needs the network, and turn off telemetry exporters
+  that send over `fetch`. `node:http` and clients built on it, sockets and child
+  processes are not covered: they still reach the network during a replay.
 - A replayed provider error carries its name, message, status, code, response
   body, `data`, causes, and the `retry-after`, `x-should-retry` and
   `x-ratelimit-*` headers. Other headers, and the headers of successful

@@ -56,8 +56,8 @@ const errorFields = [
  * can read it. Flattening the chain would change which cause wins. */
 function describeError(error: any, depth: number): Record<string, JsonValue> {
   const found: Record<string, JsonValue> = {
-    name: error instanceof Error ? error.name : "Error",
-    message: error instanceof Error ? error.message : String(error),
+    name: typeof error?.name === "string" ? error.name : "Error",
+    message: typeof error?.message === "string" ? error.message : String(error),
   };
   for (const key of errorFields)
     if (error?.[key] !== undefined)
@@ -71,9 +71,16 @@ function describeError(error: any, depth: number): Record<string, JsonValue> {
   );
   if (headers.length)
     found.responseHeaders = Object.fromEntries(headers) as JsonValue;
-  for (const link of ["lastError", "cause"])
-    if (depth < 4 && typeof error?.[link] === "object" && error[link])
-      found[link] = describeError(error[link], depth + 1);
+  // Classification follows `lastError ?? cause`, so a primitive ends the chain
+  // there and must end it here too.
+  for (const link of ["lastError", "cause"]) {
+    const next = error?.[link];
+    if (depth >= 4 || next === undefined || next === null) continue;
+    found[link] =
+      typeof next === "object"
+        ? describeError(next, depth + 1)
+        : (String(next) as JsonValue);
+  }
   return found;
 }
 
@@ -88,7 +95,9 @@ export function recordedError(
 
 export function replayedError(recorded: any): Error {
   const { name, message, lastError, cause, ...fields } = recorded;
-  const options = cause ? { cause: replayedError(cause) } : {};
+  const revive = (link: unknown) =>
+    typeof link === "object" ? replayedError(link) : link;
+  const options = cause !== undefined ? { cause: revive(cause) } : {};
   const error: any =
     name === "AI_APICallError"
       ? new APICallError({
@@ -100,7 +109,7 @@ export function replayedError(recorded: any): Error {
         })
       : Object.assign(new Error(message, options), { name });
   Object.assign(error, fields);
-  if (lastError) error.lastError = replayedError(lastError);
+  if (lastError !== undefined) error.lastError = revive(lastError);
   return error as Error;
 }
 

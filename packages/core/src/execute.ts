@@ -826,7 +826,7 @@ async function executeConfigured(
     if (codes.length)
       collector.diagnostic({
         kind: "model-call-failed",
-        message: `${codes.length} model call(s) failed (${[...new Set(codes)].join(", ")}) and the run went on`,
+        message: `${codes.length} model call(s) failed (${[...new Set(codes)].join(", ")}) ${trace.terminal.type === "run.completed" ? " and the run went on" : ""}`,
       });
   }
   // Only the declared failures are the behavior under test, and without one of
