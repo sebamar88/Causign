@@ -163,7 +163,13 @@ Causign trusts the adapter. It sees what is routed through it:
 
 - Calls made around `callTool` or the instrumented tools are invisible.
 - A faulty or hostile adapter can report anything, including a clean run.
-- Tool calls attempted after the handler returned leave no evidence (EC-18).
+- From 0.3.0, not yet released, a tool or approval asked for through the SDK
+  after a run completed gives `ERROR` (`late-request`). In 0.2.2 it leaves no
+  evidence (EC-18).
+- Work that is still invisible: direct side effects in background code, and work
+  dropped because the agent exited as soon as `serveAgent` returned. Work
+  scheduled for after the termination grace period never happens, because the
+  runner ends the process first (`lingering-process`).
 - The agent inherits the whole parent environment, credentials included.
 - Evaluator and configuration modules run inside the runner with its privileges.
 - Mocks stop the instrumented implementation only; hooks and validators still run.
@@ -182,6 +188,7 @@ is outside this MVP. Live model behavior remains nondeterministic.
 | Invalid JSONL          | stdout logs, malformed frames, versions and frame limits               |
 | Handshake timeout      | Command, args, cwd and stderr                                          |
 | Interception timeout   | Pending operation/decision; never bypass authorization                 |
+| `late-request`         | Await all tool and approval work before the handler returns            |
 | Approval unresolved    | Explicit decisions and adapter approval support                        |
 | Evaluator ERROR        | Factory export, module path and verdict shape                          |
 | Artifact write failure | Permissions/path; results stay ERROR                                   |

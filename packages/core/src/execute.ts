@@ -485,14 +485,25 @@ async function executeConfigured(
       try {
         session.accept(message, "adapter");
       } catch (e) {
+        // How the SDK reports an agent that went on asking after completing.
+        const late =
+          trace.terminal?.type !== "run.completed" ||
+          !("runId" in message) ||
+          message.runId !== runId
+            ? undefined
+            : message.type === "tool.requested"
+              ? `Tool "${message.payload.name}" was requested after the run completed`
+              : message.type === "approval.requested"
+                ? "An approval was requested after the run completed"
+                : undefined;
         collector.diagnostic({
-          kind: "protocol-violation",
-          message: reason(e),
+          kind: late ? "late-request" : "protocol-violation",
+          message: late ?? reason(e),
           receiveSequence: frame.receiveSequence,
           rawFrame: frame.raw,
           messageId: message.id,
         });
-        throw e;
+        throw late ? new Error(late) : e;
       }
       collector.append(message, "adapter");
       if (

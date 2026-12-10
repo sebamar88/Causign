@@ -19,7 +19,7 @@ describe("V3-02 evidence is read until the agent has ended", () => {
   it("does not pass a run that reports a forbidden tool afterwards", async () => {
     const s = await late(400);
     expect(s.result.status).toBe("ERROR");
-    expect(kinds(s)).toContain("protocol-violation");
+    expect(kinds(s)).toContain("late-request");
   });
 
   // The runner used to stop reading after one grace period and terminate the
