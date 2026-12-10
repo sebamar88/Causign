@@ -53,6 +53,62 @@ export interface ProcessConnection {
       }
     | undefined;
 }
+/* What a program needs to start, find executables and write temporary files.
+ * None of these normally holds a credential. Windows itself adds several of them
+ * to every child, so a shorter list could not be honored there anyway. */
+const baseEnvironment =
+  process.platform === "win32"
+    ? [
+        "PATH",
+        "PATHEXT",
+        "SYSTEMROOT",
+        "WINDIR",
+        "SYSTEMDRIVE",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "USERNAME",
+        "USERDOMAIN",
+        "LOGONSERVER",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "PROGRAMFILES",
+      ]
+    : [
+        "PATH",
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "TMPDIR",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "TZ",
+      ];
+function childEnvironment({
+  env,
+  inheritEnv,
+}: AgentReference): NodeJS.ProcessEnv {
+  if (inheritEnv === undefined || inheritEnv === "all")
+    return env ? { ...process.env, ...env } : process.env;
+  // Names are case-insensitive on Windows only.
+  const key = (name: string) =>
+    process.platform === "win32" ? name.toUpperCase() : name;
+  const wanted = new Set([...baseEnvironment, ...inheritEnv].map(key));
+  const own = new Set(Object.keys(env ?? {}).map(key));
+  return {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([name]) => wanted.has(key(name)) && !own.has(key(name)),
+      ),
+    ),
+    ...env,
+  };
+}
 export function openProcess(
   agent: AgentReference,
   overrides: TransportLimits = {},
@@ -78,7 +134,7 @@ export function openProcess(
   const child = spawn(resolveExecutable(agent.command, agent.env), agent.args, {
     shell: false,
     cwd: agent.cwd,
-    env: agent.env ? { ...process.env, ...agent.env } : process.env,
+    env: childEnvironment(agent),
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   });

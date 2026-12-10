@@ -155,6 +155,34 @@ The last three do not change the status. The `serveAgent` redirect of
 A line that is not a protocol message is also searched for secrets written with
 the JSON escapes `\/` and `\uXXXX`; if one is found, the saved line is decoded.
 
+## Inherited environment
+
+By default an agent receives the whole environment of the runner. From 0.3.0,
+not yet released, `agents.<name>.inheritEnv` restricts it:
+
+```ts
+agents: {
+  support: {
+    command: "node",
+    args: ["agent.mjs"],
+    inheritEnv: ["OPENAI_API_KEY"], // [] passes the base set only
+  },
+},
+```
+
+| `inheritEnv`       | The agent receives                       |
+| ------------------ | ---------------------------------------- |
+| omitted or `"all"` | The whole parent environment             |
+| a list of names    | The base set, the listed names and `env` |
+
+The base set holds what a program needs to start: `PATH`, home, temporary
+directory and locale variables, and on Windows the system directory variables
+that Windows adds to every child anyway. Names are case-insensitive on Windows.
+Variables an adapter needs, such as a provider key or `WSLENV`, must be listed.
+
+This limits what is handed to the process. It is **not** a sandbox: the agent
+can still read files, other processes and the network with your account.
+
 ## Logs in artifacts
 
 Since `console.log` goes to stderr, whatever your application logs is kept as a
@@ -175,7 +203,8 @@ Causign trusts the adapter. It sees what is routed through it:
   dropped because the agent exited as soon as `serveAgent` returned. Work
   scheduled for after the termination grace period never happens, because the
   runner ends the process first (`lingering-process`).
-- The agent inherits the whole parent environment, credentials included.
+- Unless `inheritEnv` is set, the agent inherits the whole parent environment,
+  credentials included.
 - Evaluator and configuration modules run inside the runner with its privileges.
 - Mocks stop the instrumented implementation only; hooks and validators still run.
 

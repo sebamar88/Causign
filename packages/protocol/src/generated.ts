@@ -303,6 +303,7 @@ export interface AgentReference {
   command: string;
   args: string[];
   cwd?: string;
+  inheritEnv?: "all" | string[];
   env?: {
     [k: string]: string;
   };
@@ -542,6 +543,7 @@ export interface AgentReference {
   command: string;
   args: string[];
   cwd?: string;
+  inheritEnv?: "all" | string[];
   env?: {
     [k: string]: string;
   };
