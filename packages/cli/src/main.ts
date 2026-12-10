@@ -1,5 +1,5 @@
 import { resolve, dirname, isAbsolute, basename } from "node:path";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
@@ -32,6 +32,20 @@ const help =
 export interface CliServices {
   viewReport?: typeof viewReport;
 }
+/** Written aside and renamed, so the file is never seen half written. */
+async function writeRecording(path: string, text: string): Promise<void> {
+  const partial = `${path}.${process.pid}.tmp`;
+  try {
+    await writeFile(partial, text + "\n", { flag: "wx" });
+    // shortcut: two runs given the same new path can race; the last one wins.
+    if (existsSync(path))
+      throw new Error(`The recording ${path} already exists`);
+    await rename(partial, path);
+  } finally {
+    await rm(partial, { force: true });
+  }
+}
+
 export async function main(
   argv: string[],
   streams: CliIO,
@@ -102,6 +116,7 @@ export async function main(
     // Found out before any model is paid for.
     if (recordPath && existsSync(recordPath))
       throw new Error(`The recording ${recordPath} already exists`);
+    if (recordPath) await mkdir(dirname(recordPath), { recursive: true });
     const scenarios = new Map<string, RecordedScenario>();
     const models = recordPath
       ? {
@@ -161,9 +176,7 @@ export async function main(
       for (const one of scenarios.values())
         one.calls = redactCalls(one.calls, [...learned]);
       const recording = createRecording(Object.fromEntries(scenarios));
-      await writeFile(recordPath, JSON.stringify(recording, null, 2) + "\n", {
-        flag: "wx",
-      });
+      await writeRecording(recordPath, JSON.stringify(recording, null, 2));
       const incomplete = [...scenarios]
         .filter(([, one]) => !one.complete)
         .map(([id]) => id);

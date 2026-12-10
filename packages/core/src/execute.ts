@@ -792,6 +792,23 @@ async function executeConfigured(
       ),
       truncated: connection.stderr.truncated,
     });
+  // A run that went on after a failed model call is judged by its assertions,
+  // but the failure must not vanish from the result.
+  if (
+    trace.terminal?.source === "adapter" &&
+    trace.terminal.type !== "run.errored"
+  ) {
+    const codes = trace.events.flatMap(({ message }) =>
+      message.type === "model.failed"
+        ? [message.payload.error.code ?? "provider-error"]
+        : [],
+    );
+    if (codes.length)
+      collector.diagnostic({
+        kind: "model-call-failed",
+        message: `${codes.length} model call(s) failed (${[...new Set(codes)].join(", ")}) and the run went on`,
+      });
+  }
   // Only the declared failures are the behavior under test, and without one of
   // them nothing about degradation was shown.
   if (plan.expectedProviderFailures && trace.completeness === "complete") {

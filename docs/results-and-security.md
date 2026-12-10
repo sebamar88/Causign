@@ -167,11 +167,24 @@ scenario is not a `PASS`. An agent that has not exited within
 | `agent-exit`        | It exited with an error or a signal after the run   |
 | `output-not-closed` | Its output stayed open, for example held by a child |
 
-On Linux and macOS the agent runs in its own process group, and whatever is
-still in that group when the run ends is terminated. On Windows only the tree of
-a still running agent can be ended: a child of an agent that exited by itself
-survives. A descendant that starts its own group or session escapes both. If the
-runner itself is killed, an agent learns of it only from its closed input.
+### Processes the agent starts
+
+| Case                                                    | Linux, macOS | Windows                               |
+| ------------------------------------------------------- | ------------ | ------------------------------------- |
+| Agent still running when it must stop                   | ended        | its process tree is ended             |
+| Child of an agent that exited                           | ended        | ended only if its runtime does it[^1] |
+| Child that starts its own group or session (`detached`) | survives     | survives if the agent exits by itself |
+| Runner receives `SIGINT`, `SIGTERM` or `SIGHUP`         | ended        | `Ctrl+C` only                         |
+| Runner is killed outright                               | not handled  | not handled                           |
+
+[^1]:
+    Node.js ends its non-detached children when it exits. A child started by
+    PowerShell or another non-Node process survives.
+
+A surviving process that holds the agent's output gives `output-not-closed`. One
+that does not is **not detected**: the run can be `PASS` while it is still
+working. Nothing here is a sandbox. Embedders of `@causign/core` must abort the
+run's `signal` when they receive a signal.
 
 The last three do not change the status. The `serveAgent` redirect of
 `console.log` to stderr stays in place after it returns.
@@ -181,9 +194,18 @@ the JSON escapes `\/` and `\uXXXX`; if one is found, the saved line is decoded.
 
 ### Testing behavior under a provider failure
 
-A failed model call normally makes the scenario `ERROR`, even when the agent
-recovered with a fallback answer. From 0.3.0, not yet released, a scenario can
-declare that the failure is what it tests:
+Every failed model call stays in the trace. What it does to the verdict:
+
+| Failure                                                    | Result                               |
+| ---------------------------------------------------------- | ------------------------------------ |
+| The run ends on it: it escapes, or the last call failed    | `ERROR`                              |
+| A later call succeeded and the run went on                 | assertions, plus `model-call-failed` |
+| Declared in `expectedProviderFailures`                     | assertions; `FAIL` if it escapes     |
+| Declared, but a call failed with another code, or none did | `ERROR`                              |
+
+So an agent that catches a failure and answers without calling the model again
+is `ERROR`. From 0.3.0, not yet released, a scenario can declare that the failure
+is what it tests:
 
 ```ts
 agentTest("answers from cache during an outage", {

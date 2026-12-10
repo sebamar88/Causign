@@ -41,6 +41,7 @@ const apiError = (statusCode) =>
   });
 const live = (item) => {
   appendFileSync(log, "provider called\n");
+  if (mode === "retry" && !failures++) throw apiError(503);
   if (mode === "mixed") throw apiError(failures++ ? 503 : 401);
   if (mode === "outage" || mode === "fallback")
     throw new APICallError({
@@ -133,6 +134,11 @@ await sdk.serveAgent(
         for (let call = 0; call < 2; call++)
           await generateText(options).catch(() => {});
         return { reply: "cached" };
+      }
+      if (mode === "retry") {
+        await generateText(options).catch(() => {});
+        const second = await generateText({ ...options, onStepEnd });
+        return { reply: second.text };
       }
       if (mode === "rawSecond") {
         const first = await generateText({ ...options, onStepEnd });

@@ -72,6 +72,11 @@ describe("expected provider failures", () => {
     expect(result.status).toBe("ERROR");
     expect(kinds(result)).toContain("provider-authentication");
   });
+  it("keeps a recovered failure visible without changing the verdict", async () => {
+    const result = await run("retry");
+    expect(result.status).not.toBe("ERROR");
+    expect(kinds(result)).toContain("model-call-failed");
+  });
   it("needs an adapter that supports it", async () => {
     const result = await run("done", ["provider-unavailable"], "v030-agent");
     expect(result.status).toBe("INCOMPATIBLE");

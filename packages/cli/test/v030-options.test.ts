@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main } from "../src/main.js";
@@ -107,4 +107,17 @@ it("says what to do when there is no configuration", async () => {
   expect(await main(["run"], { cwd, stdout: write, stderr: write })).toBe(2);
   expect(out).toContain("causign init");
   expect(out).not.toContain("Cannot find module");
+});
+
+it("creates the recording's directory and leaves no partial file", async () => {
+  const { cwd, run } = await project();
+  expect((await run("run", "--record-model", "out/deep/m.json")).code).toBe(0);
+  expect(await readdir(join(cwd, "out", "deep"))).toEqual(["m.json"]);
+});
+
+it("finds an unusable recording path before calling the model", async () => {
+  const { cwd, run } = await project();
+  await writeFile(join(cwd, "taken"), "");
+  expect((await run("run", "--record-model", "taken/m.json")).code).toBe(2);
+  await expect(readFile(join(cwd, "provider.log"))).rejects.toThrow("ENOENT");
 });
