@@ -4,7 +4,7 @@ export default {
   agents: {
     orders: {
       command: process.execPath,
-      args: ["--import", "tsx", "agent.ts"],
+      args: ["agent.ts"],
     },
   },
   evaluators: {},
