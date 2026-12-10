@@ -134,4 +134,18 @@ describe("model record and replay", () => {
     expect(replayed.result.status).toBe("ERROR");
     expect(replayed.result.assertions[0]!.status).toBe("ERROR");
   });
+  it("does not replay a stream that failed after it started", async () => {
+    const recorded = await record("streamFails");
+    const replayed = await execute("streamFails", recorded.replay);
+    expect(replayed.result.status).toBe("ERROR");
+    expect(replayed.messages).toContain("cannot be replayed");
+    expect(providerCalls()).toBe(0);
+  });
+  it("lets no call reach the provider through the original model", async () => {
+    const recorded = await record("rawSecond");
+    const replayed = await execute("rawSecond", recorded.replay);
+    expect(replayed.result.status).toBe("ERROR");
+    expect(replayed.messages).toContain("original model");
+    expect(providerCalls()).toBe(0);
+  });
 });

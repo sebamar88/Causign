@@ -22,6 +22,24 @@ export interface VercelAgentRun {
   onStepEnd: (step: any) => void;
 }
 
+/** The instrumented model never calls the provider in a replay. The object the
+ * application passed in still would, so its calls end the run instead. */
+function guard(model: VercelModel, context: AgentContext): () => void {
+  const target = model as unknown as Record<string, unknown>;
+  const methods = ["doGenerate", "doStream"].map((name) => {
+    const own = Object.getOwnPropertyDescriptor(target, name);
+    target[name] = () =>
+      context.unobservable(
+        "Model replay: the agent called the original model, which would have reached the provider. Use the model passed to your function",
+      );
+    return () => {
+      if (own) Object.defineProperty(target, name, own);
+      else delete target[name];
+    };
+  });
+  return () => methods.forEach((undo) => undo());
+}
+
 /** Runs your own `generateText`, `streamText` or agent against an instrumented
  * model and tools, and returns whatever your function returns. Model calls are
  * expected one after another. */
@@ -51,6 +69,10 @@ export function createVercelHandler(
     /** The scenario tests how the agent behaves under this failure. */
     const expected = (error: unknown) =>
       context.expectedProviderFailures?.includes(providerFailure(error).code);
+    const restore =
+      context.models?.mode === "replay"
+        ? guard(options.model, context)
+        : () => {};
     let output: unknown;
     try {
       output = await run({
@@ -77,6 +99,7 @@ export function createVercelHandler(
     } finally {
       // A failed generation can leave requests that no step reported.
       if (!context.signal.aborted) ledger.settle();
+      restore();
     }
     context.signal.throwIfAborted();
     // An application that swallows an outage still could not be judged.

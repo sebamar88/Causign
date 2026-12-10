@@ -35,7 +35,9 @@ export function parseRecording(text: string): Recording {
     throw new Error(
       "The recording does not match its integrity digest; it was edited or damaged. Record it again",
     );
-  for (const scenario of Object.values(value.scenarios))
+  for (const scenario of Object.values(value.scenarios)) {
+    if (typeof scenario?.complete !== "boolean")
+      throw new Error("The recording has a scenario without a completeness");
     // Checked with the same schema that carries the calls to the agent.
     validateMessage({
       protocol: "causign/1",
@@ -51,6 +53,7 @@ export function parseRecording(text: string): Recording {
         models: { mode: "replay", calls: scenario.calls },
       },
     });
+  }
   return value;
 }
 /** The recorded calls of a scenario, or an error saying why there are none. */

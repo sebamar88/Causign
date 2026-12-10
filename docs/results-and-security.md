@@ -196,7 +196,8 @@ agentTest("answers from cache during an outage", {
 
 - A declared failure no longer turns the run into `ERROR`; it is judged by the
   assertions. If it escapes the handler, the scenario is `FAIL`.
-- Any other failure stays `ERROR`.
+- Any other failed model call makes the scenario `ERROR`, even one the agent
+  retried successfully.
 - If no declared failure occurs, the scenario is `ERROR`
   (`expected-failure-not-observed`).
 - Causign does not inject failures or retry. Produce the failure with your own
@@ -230,7 +231,8 @@ without their timing.
 
 Nothing starts, and the scenario is `ERROR`, when the scenario is not in the
 recording, its recording is incomplete, or a response cannot be replayed: it was
-redacted, contains a file, or exceeds 256 KiB. An adapter without
+redacted, contains a file, exceeds 256 KiB, or was a stream that failed after it
+started. An adapter without
 `control.modelReplay` is `INCOMPATIBLE`, so it never calls the provider by
 mistake.
 
@@ -240,9 +242,10 @@ judge latency: a latency assertion is `ERROR`.
 
 Limits:
 
-- Only calls made through the instrumented model are covered. Tools, evaluators
-  and any other client in the agent can still reach the network; mock tools that
-  have external effects.
+- Only calls made through the instrumented model are replayed. A call through
+  the model object you passed to the adapter ends the run as `ERROR`. Another
+  model object, tools, evaluators and any other client in the agent can still
+  reach the network; mock tools that have external effects.
 - A prompt that holds the time, a random id or other changing data never matches
   again.
 - A recording holds model responses in clear text apart from redaction. Treat it

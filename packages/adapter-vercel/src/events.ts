@@ -62,12 +62,17 @@ export function observeModel(
     const asked = requests.get(operation);
     return asked && ({ ...asked, ...outcome } as unknown as JsonValue);
   };
-  const fail = (operation: string, error: unknown) => {
+  const fail = (
+    operation: string,
+    error: unknown,
+    /** The request itself failed, before any part of an answer. */
+    outcome: object = { error: recordedError(error) },
+  ) => {
     failed = { error };
     if (context.signal.aborted) return;
     context.modelFailed(operation, message(error), {
       code: providerFailure(error).code,
-      call: callOf(operation, { error: recordedError(error) }),
+      call: callOf(operation, outcome),
     });
   };
   /** The recorded answer to this request. Never calls the provider: a request
@@ -206,6 +211,10 @@ export function observeModel(
             fail(operation, error);
             throw error;
           }
+        // Replaying only the error would drop what the agent had already read.
+        const broken = {
+          unreplayable: "the stream failed after it started",
+        };
         open++;
         let settled = false;
         const settle = () => {
@@ -223,14 +232,18 @@ export function observeModel(
             } catch (error) {
               if (!settled) {
                 settle();
-                fail(operation, error);
+                fail(operation, error, broken);
               }
               throw error;
             }
             if (next.done) {
               if (!settled) {
                 settle();
-                fail(operation, new Error("The model stream ended unfinished"));
+                fail(
+                  operation,
+                  new Error("The model stream ended unfinished"),
+                  broken,
+                );
               }
               controller.close();
               return;
@@ -240,7 +253,7 @@ export function observeModel(
             if (recording && part.type !== "raw") parts.push(part);
             if (!settled && part.type === "error") {
               settle();
-              fail(operation, part.error);
+              fail(operation, part.error, broken);
             }
             // Recorded first: the SDK may execute a tool as soon as it sees it.
             observer.part?.(part);

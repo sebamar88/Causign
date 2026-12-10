@@ -749,23 +749,25 @@ async function executeConfigured(
       message: connection.stderr.text,
       truncated: connection.stderr.truncated,
     });
-  // Without the failure under test, nothing about degradation was shown.
-  if (
-    plan.expectedProviderFailures &&
-    trace.completeness === "complete" &&
-    !trace.events.some(
-      ({ message }) =>
-        message.type === "model.failed" &&
-        (plan.expectedProviderFailures as string[]).includes(
-          message.payload.error.code ?? "",
-        ),
-    )
-  ) {
-    error = true;
-    collector.diagnostic({
-      kind: "expected-failure-not-observed",
-      message: `The scenario expects a provider failure (${plan.expectedProviderFailures.join(", ")}) and none occurred`,
-    });
+  // Only the declared failures are the behavior under test, and without one of
+  // them nothing about degradation was shown.
+  if (plan.expectedProviderFailures && trace.completeness === "complete") {
+    const declared: readonly string[] = plan.expectedProviderFailures;
+    const failures = trace.events.flatMap(({ message }) =>
+      message.type === "model.failed"
+        ? [message.payload.error.code ?? "provider-error"]
+        : [],
+    );
+    const undeclared = failures.find((code) => !declared.includes(code));
+    if (undeclared || !failures.length) {
+      error = true;
+      collector.diagnostic({
+        kind: undeclared ?? "expected-failure-not-observed",
+        message: undeclared
+          ? `A model call failed with ${undeclared}, which the scenario does not expect`
+          : `The scenario expects a provider failure (${declared.join(", ")}) and none occurred`,
+      });
+    }
   }
   const replayed = !!options.models && "replay" in options.models;
   if (options.models && "record" in options.models)

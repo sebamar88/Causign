@@ -67,6 +67,11 @@ describe("expected provider failures", () => {
     const result = await run("outage", ["provider-unavailable"]);
     expect(result.status).toBe("FAIL");
   });
+  it("stays ERROR when another, undeclared failure also happened", async () => {
+    const result = await run("mixed", ["provider-unavailable"]);
+    expect(result.status).toBe("ERROR");
+    expect(kinds(result)).toContain("provider-authentication");
+  });
   it("needs an adapter that supports it", async () => {
     const result = await run("done", ["provider-unavailable"], "v030-agent");
     expect(result.status).toBe("INCOMPATIBLE");
