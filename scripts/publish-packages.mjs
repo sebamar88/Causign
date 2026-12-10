@@ -86,6 +86,9 @@ function command(executable, args, cwd) {
     throw new Error(`${executable} exited with ${result.status}`);
 }
 
+/** A prerelease must not become what a plain install gets. */
+export const distTag = (version) =>
+  version.split("+")[0].includes("-") ? "next" : "latest";
 async function main() {
   const root = resolve("."),
     packages = [];
@@ -127,10 +130,17 @@ async function main() {
   const archives = [];
   for (const pkg of pending)
     archives.push(await archiveFor(resolve(target), pkg));
-  for (const archive of archives)
+  for (const [index, archive] of archives.entries())
     command(
       "npm",
-      ["publish", archive, "--access", "public", "--tag", "latest"],
+      [
+        "publish",
+        archive,
+        "--access",
+        "public",
+        "--tag",
+        distTag(pending[index].version),
+      ],
       root,
     );
 }

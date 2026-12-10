@@ -1,9 +1,9 @@
 {
   "provider": "ollama",
   "model": "mimo-v2.6:latest",
-  "date": "2026-12-10T18:55:08.042Z",
+  "date": "2026-12-10T19:09:26.882Z",
   "node": "v26.13.1",
-  "build": "sha256:36399193faec87cb3361414e55fb7e84ae548423d1b5d37b0faa80383b18575c",
+  "build": "sha256:46884fab9b92e895e4fa3fbcd30b6eeb5338105e6d14958bd7d0060fd7659003",
   "report": [
     {
       "name": "tool call",
@@ -48,7 +48,9 @@
       "name": "provider unreachable",
       "status": "ERROR",
       "oracle": "agrees",
-      "diagnostics": ["provider-unavailable: fetch failed"]
+      "diagnostics": [
+        "provider-unavailable: fetch failed"
+      ]
     }
   ]
 }

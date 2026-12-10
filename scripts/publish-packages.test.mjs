@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { it, expect } from "vitest";
 import {
   archiveFor,
+  distTag,
   planPublication,
   reportPending,
   requireTrustedPublishing,
@@ -77,4 +78,9 @@ it("tells the workflow whether anything is pending", async () => {
   await reportPending({ GITHUB_OUTPUT: output }, []);
   await reportPending({}, []);
   expect(await readFile(output, "utf8")).toBe("pending=true\npending=false\n");
+});
+it("never publishes a prerelease as latest", () => {
+  expect(distTag("0.3.0")).toBe("latest");
+  expect(distTag("0.3.0+build-1")).toBe("latest");
+  expect(distTag("0.3.0-rc.1")).toBe("next");
 });
