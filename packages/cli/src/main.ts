@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { validateConfig } from "@causign/protocol";
+import { validateConfig, causignVersion } from "@causign/protocol";
 import {
   environmentSecrets,
   redactText,
@@ -27,7 +27,7 @@ export interface CliIO {
   signal?: AbortSignal;
 }
 const help =
-  "Usage: causign init | discover --path root [--discoverer id] [--plugins manifest.json] [--json] | discover --source id --plugins manifest.json [--json] | inspect [files/globs] [--config path] | run [files/globs] [--config path] [--verbose] [--output-dir path] [--open] [--allow-all-skipped] [--record-model file | --replay-model file] | report [--output-dir path] [--port number] [--no-open]";
+  "Usage: causign --version | init | discover --path root [--discoverer id] [--plugins manifest.json] [--json] | discover --source id --plugins manifest.json [--json] | inspect [files/globs] [--config path] | run [files/globs] [--config path] [--verbose] [--output-dir path] [--open] [--allow-all-skipped] [--record-model file | --replay-model file] | report [--output-dir path] [--port number] [--no-open]";
 export interface CliServices {
   viewReport?: typeof viewReport;
 }
@@ -51,6 +51,10 @@ export async function main(
     const [command, ...args] = argv;
     if (command === "--help" || command === "-h") {
       io.stdout(help);
+      return 0;
+    }
+    if (command === "--version" || command === "-v") {
+      io.stdout(causignVersion);
       return 0;
     }
     if (command === "discover") return await discoverCommand(args, io);
