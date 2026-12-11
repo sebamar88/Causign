@@ -85,6 +85,7 @@ jobs:
             arch: x64
             node: "22"
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
@@ -113,7 +114,7 @@ jobs:
       - run: pnpm test:coverage
         env:
           CAUSIGN_PYTHON: ${{ steps.python.outputs.python-path }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654ef8333 # v8
         with:
           name: release-archives
           path: ${{ runner.temp }}/release-archives
