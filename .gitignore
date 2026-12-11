@@ -10,3 +10,4 @@ publish.ps1
 .npmrc
 .env
 .env.*
+release-archives/
