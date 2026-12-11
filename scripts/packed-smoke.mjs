@@ -134,6 +134,32 @@ await cp(join(root, "examples"), join(consumer, "examples"), {
 await cp(join(root, "fixtures"), join(consumer, "fixtures"), {
   recursive: true,
 });
+// Every documented example, as a project outside the repository runs it.
+const examples = {
+  coding: 0,
+  coordinator: 0,
+  devops: 0,
+  rag: 0,
+  "record-replay": 0,
+  // violations.causign.ts is meant to fail.
+  support: 1,
+  typescript: 0,
+  vercel: 0,
+  "vercel-existing": 0,
+};
+for (const [folder, exitCode] of Object.entries(examples)) {
+  const result = await command(
+    process.execPath,
+    [
+      join(consumer, "node_modules/@causign/cli/dist/bin.js"),
+      "run",
+      "--output-dir",
+      join(consumer, "example-results", folder),
+    ],
+    join(consumer, "examples", folder),
+  );
+  assert.equal(result.exitCode, exitCode, `${folder}\n${result.stdout}`);
+}
 await runBuiltAcceptanceSuite({
   base: consumer,
   bin: join(consumer, "node_modules/@causign/cli/dist/bin.js"),
@@ -195,5 +221,5 @@ await runReportAcceptance({
   cwd: consumer,
 });
 console.log(
-  `Packed acceptance passed: ${packageNames.length} archives installed offline, seven baseline scenarios + external plugin + local report viewer, consumer ${consumer}`,
+  `Packed acceptance passed: ${packageNames.length} archives installed offline, seven baseline scenarios + nine example projects + external plugin + local report viewer, consumer ${consumer}`,
 );
