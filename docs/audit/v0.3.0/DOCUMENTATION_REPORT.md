@@ -42,7 +42,8 @@ Combined with the release-governance changes, Windows 11: 870 tests passed, 6
 skipped; lint, typecheck, Prettier, generated files, packed acceptance and
 `pnpm audit` pass. CI results are on the pull requests.
 
-Checked by hand: Mermaid (4 of 4 render), README in light, dark and 390 px.
+Checked by hand: Mermaid (4 of 4 render locally) and the README as GitHub renders
+it, light and dark, desktop and 390 px: images load and in-page links resolve.
 
 ## Not validated and limitations
 
@@ -51,7 +52,8 @@ Checked by hand: Mermaid (4 of 4 render), README in light, dark and 390 px.
 - Expected outputs omit what the pages abbreviate with `…`; extra lines of real
   output are not detected.
 - External links and badges are not checked by a script.
-- The CI badge shows no status until `ci.yml` has run on `main`.
+- Until `ci.yml` runs on `main` again, the CI badge shows its last push run there,
+  a failure from 2026-12-03 that predates this work.
 - The CI workflow in the tutorials was not run in a consumer repository.
 - Code inside the banner is not legible at phone width; the headline is.
 - The audits and designs under `docs/` were not revised.
