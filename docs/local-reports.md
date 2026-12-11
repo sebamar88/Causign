@@ -4,7 +4,7 @@ The report viewer is not in the `0.1.0` CLI.
 
 The local report viewer makes failures easier to investigate. Choose an execution, filter scenarios, compare expected and observed values, and open the trace event supporting an assertion. It reads completed artifacts and does not run agents from the browser.
 
-![Local failure report with expected and observed output](images/local-report.png)
+![Local failure report with expected and observed output](images/report-approval.png)
 
 ## Open a report
 

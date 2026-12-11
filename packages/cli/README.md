@@ -27,6 +27,7 @@ pnpm add -D @causign/cli @causign/sdk
 | `causign init`                                                                 | Create starter files                         |
 | `causign inspect`                                                              | Validate definitions without starting agents |
 | `causign run [files] [--config path] [--verbose] [--output-dir path] [--open]` | Execute and evaluate                         |
+| `causign run --record-model file` / `--replay-model file`                      | Record or replay model responses (0.3.0)     |
 | `causign report [--output-dir path] [--port number] [--no-open]`               | Browse completed runs locally                |
 | `causign discover --path root`                                                 | Find agent definitions (preview)             |
 

@@ -86,7 +86,7 @@ excluded. Generated source remains governed by `pnpm check:generated`.
 
 Edit schemas, run `pnpm generate`, and review generated types; do not edit those
 types by hand. Drift checks accept equivalent LF/CRLF endings.
-V8 coverage uses matching Vitest/coverage packages at `3.2.4` and writes HTML,
+V8 coverage uses matching Vitest/coverage packages at `4.1.12` and writes HTML,
 LCOV and summary JSON under `coverage/`. Use the summary for measured totals.
 Generated types are excluded and subprocess CLI paths are not fully represented
 in in-process coverage. Percentages imply no security certification or confidence.

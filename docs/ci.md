@@ -64,8 +64,8 @@ Each job verifies Node architecture and runs frozen install, generated contracts
 lint, typecheck, build, coverage and packed acceptance, with separate artifacts.
 
 A `pack` job builds the eight tarballs once. Packed acceptance on every runner
-verifies them against the manifest and installs them in a fresh consumer; run
-locally, it packs its own. It resolves a
+verifies them against the manifest, installs them in a fresh consumer and runs
+every example there; run locally, it packs its own. It resolves a
 lockfile and fetches dependencies online, then installs offline with the frozen
 lockfile. Seven installed-CLI scenarios cover five domains, Python and deterministic
 Vercel integration. No publication occurs. Green jobs verify that commit on

@@ -1,4 +1,4 @@
-import { serveAgent } from "../../packages/sdk/dist/index.js";
+import { serveAgent } from "@causign/sdk";
 await serveAgent(async (_, context) =>
   Promise.all(
     ["research", "review"].map((role) =>
