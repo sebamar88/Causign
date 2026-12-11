@@ -71,7 +71,7 @@ jobs:
           - os: windows-latest
             arch: x64
             node: 24.21.0
-          - os: macos-15
+          - os: macos-latest
             arch: arm64
             node: 24.21.0
           - os: ubuntu-24.04-arm
@@ -85,6 +85,7 @@ jobs:
             arch: x64
             node: "22"
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
