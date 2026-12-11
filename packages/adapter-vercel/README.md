@@ -10,6 +10,8 @@ Peers: `ai` `>=7.0.100 <7.1.0`, and `@causign/sdk` at the same version as this p
 
 To keep your own `generateText` or `streamText` call, settings and output shape, use `createVercelHandler`; see [connecting an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md#keep-your-own-agent-code). The rest of this page describes the `createVercelAdapter` quickstart. No provider package, live credentials, model catalog, or pricing configuration is required for the example.
 
+<!-- ts-declare: model tools -->
+
 ```ts
 import { serveAgent } from "@causign/sdk";
 import {

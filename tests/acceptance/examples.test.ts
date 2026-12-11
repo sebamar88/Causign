@@ -7,21 +7,29 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // The documentation states these results; each folder runs as a user runs it.
 const bin = resolve("packages/cli/dist/bin.js");
 let output: string;
+const printed: string[] = [];
 beforeAll(async () => {
   output = await mkdtemp(join(tmpdir(), "causign examples "));
 });
 afterAll(() => rm(output, { recursive: true, force: true }));
 
+function cli(cwd: string, args: string[]) {
+  return new Promise<number>((done) => {
+    execFile(process.execPath, [bin, ...args], { cwd }, (error, stdout) => {
+      printed.push(...stdout.split(/\r?\n/));
+      done(error ? Number(error.code) : 0);
+    });
+  });
+}
+
 async function run(folder: string, ...args: string[]) {
   const directory = await mkdtemp(join(output, "run-"));
-  const exit = await new Promise<number>((done) => {
-    execFile(
-      process.execPath,
-      [bin, "run", ...args, "--output-dir", directory],
-      { cwd: resolve("examples", folder) },
-      (error) => done(error ? Number(error.code) : 0),
-    );
-  });
+  const exit = await cli(resolve("examples", folder), [
+    "run",
+    ...args,
+    "--output-dir",
+    directory,
+  ]);
   const [id] = await readdir(directory);
   const suite = JSON.parse(
     await readFile(join(directory, id, "results.json"), "utf8"),
@@ -96,4 +104,34 @@ describe("examples", () => {
       expect(changed.diagnostics).toContain("replay");
     },
   );
+
+  // Runs last: it compares with what the tests above printed.
+  it("prints what the documentation shows", { timeout: 60000 }, async () => {
+    const starter = await mkdtemp(join(output, "starter-"));
+    await cli(starter, ["init"]);
+    await cli(starter, ["run"]);
+    const escape = (text: string) =>
+      text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const missing: string[] = [];
+    let compared = 0;
+    for (const file of [
+      "README.md",
+      ...(await readdir("docs/tutorials")).map((f) => `docs/tutorials/${f}`),
+    ]) {
+      const text = (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
+      for (const [, block] of text.matchAll(/^```text\n(.*?)^```/gms))
+        for (const line of block.split("\n")) {
+          if (!/^ *(PASS|FAIL|ERROR|INCOMPATIBLE|SKIP) /.test(line)) continue;
+          compared++;
+          // "…" stands for the parts a page leaves out.
+          const pattern = new RegExp(
+            `^${line.trimEnd().split("…").map(escape).join(".*")}`,
+          );
+          if (!printed.some((actual) => pattern.test(actual)))
+            missing.push(`${file}: ${line}`);
+        }
+    }
+    expect(missing).toEqual([]);
+    expect(compared).toBeGreaterThan(5);
+  });
 });
