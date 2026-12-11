@@ -31,12 +31,11 @@ Add `@causign/adapter-vercel@0.2.2` and `ai` to test a Vercel AI SDK agent.
 
 ## Build this version
 
-0.3.0 is **not published**. It adds approval binding, model record and replay and expected provider failures. Until it is merged it lives on the `release/v0.3.0` branch.
+0.3.0 is **not published**. It adds approval binding, model record and replay and expected provider failures. It is on the `main` branch.
 
 ```sh
 git clone https://github.com/sebamar88/Causign.git causign
 cd causign
-git checkout release/v0.3.0
 pnpm install --frozen-lockfile
 pnpm build
 node packages/cli/dist/bin.js --version

@@ -15,7 +15,7 @@ try {
     throw new Error(probe.diagnostics.map((item) => item.message).join("; "));
   await serveOutputBridge({
     name: "causign-claude-code",
-    version: "0.2.2",
+    version: "0.3.0",
     async execute(input, context) {
       const launch = await buildClaudeLaunch(
         selection,

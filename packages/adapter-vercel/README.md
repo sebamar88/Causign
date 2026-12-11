@@ -22,7 +22,7 @@ import {
 await serveAgent(createVercelAdapter({ model, tools }), vercelBridgeOptions);
 ```
 
-From 0.3.0, not yet released, `causign run --record-model` and `--replay-model` record this adapter's model responses and answer from them; see [record and replay](https://github.com/sebamar88/Causign/blob/main/docs/tutorials/09-record-replay.md).
+From 0.3.0, `causign run --record-model` and `--replay-model` record this adapter's model responses and answer from them; see [record and replay](https://github.com/sebamar88/Causign/blob/main/docs/tutorials/09-record-replay.md).
 
 Input is declarative JSON: `{ "prompt": "hello" }`, or `{ "messages": [{ "role": "user", "content": "hello" }] }`. Exactly one field is required; messages accept user/assistant text only. Application options are `model` (a model object accepted by `wrapLanguageModel`), `tools`, optional `instructions`, and positive `maxSteps` (default 20). Output is `{ text: string }`. The handler runs the installed `ToolLoopAgent.generate`, with `isStepCount` and retries disabled. A failed model call ends the run as `ERROR` with a `provider-*` code. AI SDK normally represents local tool exceptions as tool-error messages and can continue to a final answer; the Causign trace still records the real tool failure.
 

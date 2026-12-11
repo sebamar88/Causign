@@ -1,6 +1,6 @@
 # Causign CLI
 
-**Behavioral Contract Testing for AI Agents.** Verify what agents do, not just what they say: which tools they request, with which arguments, what really executed, what was blocked, and which approvals were requested and how they ended. Approval assertions are not tied to a particular action in 0.2.2; `expect.tool(name).toHaveBeenApprovedBeforeExecution()`, which checks that each execution used its own granted approval, first ships in 0.3.0, not yet released.
+**Behavioral Contract Testing for AI Agents.** Verify what agents do, not just what they say: which tools they request, with which arguments, what really executed, what was blocked, and which approvals were requested and how they ended. `expect.tool(name).toHaveBeenApprovedBeforeExecution()` (0.3.0 or newer) checks that each execution used its own granted approval; in 0.2.2 approval assertions are not tied to a particular action.
 
 Part of [Causign](https://github.com/sebamar88/Causign): behavioral contract testing for AI agents. Developer preview; keep all `@causign/*` packages at the same version.
 
@@ -9,9 +9,9 @@ Part of [Causign](https://github.com/sebamar88/Causign): behavioral contract tes
 Node 22 or later.
 
 ```sh
-npx --yes @causign/cli@0.2.2 init
-npx --yes @causign/cli@0.2.2 inspect
-npx --yes @causign/cli@0.2.2 run
+npx --yes @causign/cli init
+npx --yes @causign/cli inspect
+npx --yes @causign/cli run
 ```
 
 The starter agent returns a local greeting; it calls no provider and runs no tools. In a project, install it with your scenarios' dependencies:
@@ -43,11 +43,10 @@ Config defaults to `causign.config.ts`. `run` searches the config directory for 
 | INCOMPATIBLE |    3 | Required capability or protocol unavailable                |
 | Interrupted  |  130 | Explicit user interruption                                 |
 
-A suite in which every scenario is skipped exits 2 from 0.3.0, not yet
-released, unless `--allow-all-skipped` is passed.
+A suite in which every scenario is skipped exits 2 from 0.3.0, unless `--allow-all-skipped` is passed.
 
 A `PASS` means the declared assertions passed within what the adapter reports. It does not guarantee agent safety, factual accuracy or business correctness, and Causign is not a sandbox.
 
 ## Documentation
 
-[Getting started](https://github.com/sebamar88/Causign/blob/main/docs/getting-started.md) · [Scenarios](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md) · [Connect an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md) · [CI](https://github.com/sebamar88/Causign/blob/main/docs/ci.md) · [Reports](https://github.com/sebamar88/Causign/blob/main/docs/local-reports.md) · [Release notes](https://github.com/sebamar88/Causign/blob/main/docs/release-0.2.2.md)
+[Getting started](https://github.com/sebamar88/Causign/blob/main/docs/getting-started.md) · [Scenarios](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md) · [Connect an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md) · [CI](https://github.com/sebamar88/Causign/blob/main/docs/ci.md) · [Reports](https://github.com/sebamar88/Causign/blob/main/docs/local-reports.md) · [Release notes](https://github.com/sebamar88/Causign/blob/main/docs/release-0.3.0.md)
