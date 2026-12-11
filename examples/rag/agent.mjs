@@ -1,4 +1,4 @@
-import { serveAgent } from "../../packages/sdk/dist/index.js";
+import { serveAgent } from "@causign/sdk";
 await serveAgent(async (input, context) => ({
   answer: "Fixture answer",
   citations: await context.callTool("retrieve", input, async () => [

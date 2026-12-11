@@ -1,4 +1,4 @@
-import { serveAgent } from "../../packages/sdk/dist/index.js";
+import { serveAgent } from "@causign/sdk";
 await serveAgent(async (input, context) => {
   const customer = await context.callTool(
     "customer.lookup",

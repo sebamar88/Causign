@@ -67,6 +67,8 @@ unchanged and is not tied to a tool.
 
 ## Vercel AI SDK
 
+<!-- ts-declare: model tools -->
+
 ```ts
 import { serveAgent } from "@causign/sdk";
 import {
@@ -96,6 +98,8 @@ acceptance tests with mock models; 7.0.0 and 7.0.50 fail two of them). Input acc
 `createVercelAdapter` builds its own `ToolLoopAgent`. To test the calls your
 application really makes, with its settings and output shape, use
 `createVercelHandler`:
+
+<!-- ts-declare: model tools -->
 
 ```ts
 import { generateText, isStepCount } from "ai";
@@ -158,6 +162,8 @@ Read [the compatibility reference](../packages/adapter-vercel/README.md).
 
 An exception from a handler is a failure of the agent: `FAIL`. When the run could
 not be judged, report it, and the result is `ERROR`:
+
+<!-- ts-fragment -->
 
 ```ts
 import { providerFailure } from "@causign/sdk";

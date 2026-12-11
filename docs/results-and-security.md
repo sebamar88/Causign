@@ -297,6 +297,8 @@ Limits:
 From 0.3.0, not yet released, `redaction` in the configuration declares what
 else to keep out of saved evidence:
 
+<!-- ts-declare: agents -->
+
 ```ts
 export default {
   schemaVersion: "1",

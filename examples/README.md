@@ -1,11 +1,28 @@
-# Deterministic process examples
+# Examples
 
-Build the workspace packages first. Every `.mjs` imports workspace packages through their built `dist` exports. These agents use fake functions, no provider, filesystem deletion, refund, or deployment effects. Set each agent configuration to `command: process.execPath`, `args: [absolutePathToAgent]`. Load each scenario's default export. The RAG evaluator configuration is `{module: absoluteFileUrlToEvaluator}`.
+Every folder is a complete project with fake tools: nothing is refunded, deployed or deleted, and no model provider is called. The tests run each one.
 
-stdout is exclusively protocol JSONL. Use `context.diagnostic(text)` or stderr for application logs; `console.log` is deliberately not globally hijacked and would corrupt stdout. Cancellation closes all bridge decisions and signals `context.signal`. Custom functions must honor this signal to release their own resources; JavaScript cannot forcibly stop arbitrary promises or external effects which already started.
+```sh
+pnpm install --frozen-lockfile && pnpm build
+cd examples/coding
+node ../../packages/cli/dist/bin.js run
+```
 
-Support rejects a business approval. Coding and DevOps report local policy rejection and independently assert non-execution. `context.rejectTool(name,input,{source,reason})` emits a nonselected request and rejection then throws. Its source excludes runner-only `causign`. Selected tool names cannot use this local helper: they require an explicit runner `tool.reject` decision, and this helper fails closed before reporting local rejection. RAG uses a deterministic structural evaluator, not a live semantic model. Coordinator exposes concurrent operations inside one run; bridge tests deliver their decisions in reverse order.
+Outside the repository, copy a folder into a project with the packages [installed](../docs/tutorials/01-install.md) and run `npx causign run`.
 
-`instrument(context, name, execute)` wraps custom TypeScript functions. Optional `observations` enable message/model/usage hooks. `modelStarted` returns an operation ID required by `modelCompleted` or `modelFailed`. `reportUsage` records an explicit final aggregate; no cost capability or price inference is advertised. Approval observation may use `controlApprovals:false` with a local `approval(input, signal)` callback. Without a configured runner decision or local callback an approval errors; it never grants by default.
+| Folder                                     | Shows                                                   | Works with npm 0.2.2         |
+| ------------------------------------------ | ------------------------------------------------------- | ---------------------------- |
+| [typescript](typescript)                   | A TypeScript agent with one tool (Node 22.18 or newer)  | yes                          |
+| [vercel-existing](vercel-existing)         | An existing AI SDK application, unchanged               | yes                          |
+| [vercel](vercel)                           | The `createVercelAdapter` quickstart with a mocked tool | yes                          |
+| [support](support)                         | Refunds: approval granted, rejected, missing and reused | no                           |
+| [coding](coding)                           | Read, write, mocked command, blocked deletion           | yes                          |
+| [devops](devops)                           | Approval before deploy, blocked deploy, provider outage | no                           |
+| [rag](rag)                                 | Retrieval and a deterministic citation evaluator        | yes                          |
+| [record-replay](record-replay)             | Record, replay and a changed request                    | run only; replay needs 0.3.0 |
+| [coordinator](coordinator)                 | Concurrent tool calls in one run                        | yes                          |
+| [marketing-analytics](marketing-analytics) | A study with a local model; opt-in, needs Ollama        | see its README               |
 
-`fixtures/python-agent.py` is a small standard-library protocol fixture, not a Python SDK. Cross-language acceptance executes it and fails with instructions if Python is unavailable. Set `CAUSIGN_PYTHON` to an absolute Python 3 executable if necessary.
+`support/violations.causign.ts` is meant to fail: running `causign run` in `support` exits 1. Run `refunds.causign.ts` and `support.causign.ts` for the passing contracts.
+
+`support/agent.mjs` and `support/scenario.mjs` use `requestApproval`, which is not tied to an action. `refunds-agent.mjs` uses approval binding.
