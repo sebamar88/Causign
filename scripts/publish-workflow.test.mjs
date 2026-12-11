@@ -85,8 +85,17 @@ describe("lockstep versions", () => {
       for (const [, version] of announced) found.set(file, version);
     }
     expect(Object.fromEntries(found)).toEqual(
-      Object.fromEntries([...found.keys()].map((key) => [key, "0.2.2"])),
+      Object.fromEntries([...found.keys()].map((key) => [key, "0.3.0"])),
     );
+  });
+
+  // These ship inside the tarballs, so they must read correctly once published.
+  it("ships no package README that calls this version unreleased", async () => {
+    for (const dir of await readdir("packages")) {
+      const file = `packages/${dir}/README.md`;
+      const text = (await readFile(file, "utf8")).replace(/\s+/g, " ");
+      expect(text, file).not.toMatch(/not (yet )?released|@0\.2\.2/);
+    }
   });
 });
 

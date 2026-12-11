@@ -6,6 +6,6 @@ Part of [Causign](https://github.com/sebamar88/Causign): behavioral contract tes
 
 Use it directly to run scenarios from your own code with `runScenario(definition, config, options)`. `config` names the agent processes and evaluators; `options.onPlan` and `options.onTrace` receive the recorded plan and trace.
 
-Agents run as child processes and inherit the parent environment unless `inheritEnv` restricts it (0.3.0, not yet released). Process isolation is not a sandbox.
+Agents run as child processes and inherit the parent environment unless `inheritEnv` restricts it (0.3.0 or newer). Process isolation is not a sandbox.
 
 [Results and security](https://github.com/sebamar88/Causign/blob/main/docs/results-and-security.md) · [Scenarios and evaluators](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md)

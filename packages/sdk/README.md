@@ -51,7 +51,7 @@ Put side effects inside the `callTool` implementation: a mocked or rejected call
 
 ## Bind a tool call to its approval
 
-Not in 0.2.2: `requestToolApproval`, the `approval` option of `callTool` and `toHaveBeenApprovedBeforeExecution()` first ship in 0.3.0, which is not released yet.
+`requestToolApproval`, the `approval` option of `callTool` and `toHaveBeenApprovedBeforeExecution()` need 0.3.0 or newer.
 
 ```ts
 await serveAgent(

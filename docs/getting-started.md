@@ -152,18 +152,18 @@ Copy the archives to your consumer root and merge these settings into its
 
 ```yaml
 overrides:
-  "@causign/protocol": file:./causign-protocol-0.2.2.tgz
-  "@causign/core": file:./causign-core-0.2.2.tgz
-  "@causign/sdk": file:./causign-sdk-0.2.2.tgz
-  "@causign/cli": file:./causign-cli-0.2.2.tgz
-  "@causign/runtime": file:./causign-runtime-0.2.2.tgz
-  "@causign/adapter-vercel": file:./causign-adapter-vercel-0.2.2.tgz
-  "@causign/adapter-claude-code": file:./causign-adapter-claude-code-0.2.2.tgz
-  "@causign/adapter-codex": file:./causign-adapter-codex-0.2.2.tgz
+  "@causign/protocol": file:./causign-protocol-0.3.0.tgz
+  "@causign/core": file:./causign-core-0.3.0.tgz
+  "@causign/sdk": file:./causign-sdk-0.3.0.tgz
+  "@causign/cli": file:./causign-cli-0.3.0.tgz
+  "@causign/runtime": file:./causign-runtime-0.3.0.tgz
+  "@causign/adapter-vercel": file:./causign-adapter-vercel-0.3.0.tgz
+  "@causign/adapter-claude-code": file:./causign-adapter-claude-code-0.3.0.tgz
+  "@causign/adapter-codex": file:./causign-adapter-codex-0.3.0.tgz
 ```
 
 ```sh
-pnpm add -D ./causign-sdk-0.2.2.tgz ./causign-cli-0.2.2.tgz ./causign-adapter-vercel-0.2.2.tgz ai@7.0.127
+pnpm add -D ./causign-sdk-0.3.0.tgz ./causign-cli-0.3.0.tgz ./causign-adapter-vercel-0.3.0.tgz ai@7.0.127
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run

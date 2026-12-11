@@ -1,6 +1,6 @@
 {
   "name": "@causign/adapter-codex",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Codex agent discovery and runtime integration for Causign",
   "license": "Apache-2.0",
   "repository": {
