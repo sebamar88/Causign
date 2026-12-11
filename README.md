@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/assets/causign-banner.svg" alt="Causign, behavioral contract testing for AI agents: a scenario requires a refund to run once and only after its own approval, and the recorded run passes" width="100%"></p>
 
 <p align="center">
-<a href="https://github.com/sebamar88/Causign/actions/workflows/publish.yml"><img src="https://github.com/sebamar88/Causign/actions/workflows/publish.yml/badge.svg?branch=main" alt="CI status on main"></a>
+<a href="https://github.com/sebamar88/Causign/actions/workflows/ci.yml"><img src="https://github.com/sebamar88/Causign/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
 <a href="https://www.npmjs.com/package/@causign/cli"><img src="https://img.shields.io/npm/v/%40causign%2Fcli" alt="Version on npm"></a>
 <img src="https://img.shields.io/node/v/%40causign%2Fcli" alt="Required Node.js version">
 <a href="LICENSE"><img src="https://img.shields.io/github/license/sebamar88/Causign" alt="License"></a>
@@ -11,7 +11,7 @@
 
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="docs/README.md">Documentation</a> · <a href="examples/README.md">Examples</a> · <a href="docs/reference/README.md">API reference</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-> **Developer preview.** npm has **0.2.2**. This branch holds **0.3.0, not yet published**; what needs it is marked _(0.3.0)_.
+> **Developer preview.** npm has **0.2.2**. These pages also describe **0.3.0, not yet published**; what needs it is marked _(0.3.0)_.
 
 ## A right answer is not right behaviour
 
@@ -92,6 +92,18 @@ To try 0.3.0, [build this repository](docs/tutorials/01-install.md#build-this-ve
 | CI                                   | Distinct [exit codes](#ci)                                     |
 
 [Matchers and options](docs/reference/scenarios.md).
+
+## Approval binding
+
+_(0.3.0)_ An approval is worth something only if it covers the call that ran. The agent asks for one call and links the answer to it:
+
+```js
+const approval = await context.requestToolApproval("refund.create", refund);
+if (approval.decision === "grant")
+  await context.callTool("refund.create", refund, issueRefund, { approval });
+```
+
+The scenario answers with `approvalDecisions: [{ decision: "grant" }]` or `"reject"`; with no decision the run is `ERROR`, never a silent grant. `toHaveBeenApprovedBeforeExecution()` passes only if every execution used its own earlier approval for the same tool and arguments. It checks what was recorded and does not block the call. The Vercel adapter cannot link approvals, so such a scenario is `INCOMPATIBLE` there. [Tutorial](docs/tutorials/06-approvals.md).
 
 ## Test a real agent
 

@@ -1,18 +1,18 @@
 # Documentation and branding report
 
 2026-12-10. Branch `docs/0.3.0-overhaul`, from `release/v0.3.0` at `da27f88`.
-Local only: not pushed, not merged. Versions unchanged.
+Pull request #19. Not merged. Versions unchanged.
 
 ## Before and after
 
-| Area       | Before                                      | After                                                                 |
-| ---------- | ------------------------------------------- | --------------------------------------------------------------------- |
-| Identity   | Generic three-card banner                   | Mark, logo (light and dark), icon, banner and social preview          |
-| README     | Long overview                               | Problem, quick start, real integration, replay, compatibility, limits |
-| Guides     | Topic pages                                 | Eleven tutorials, reference, explanations, index by goal              |
-| Examples   | `.mjs` fixtures the CLI could not run as is | Nine runnable projects with a test that fixes their verdicts          |
-| Validation | Formatting                                  | Links, anchors and embedded files checked by `pnpm test`              |
-| Screens    | One old capture                             | Five captures of real runs with synthetic data                        |
+| Area       | Before                                      | After                                                                  |
+| ---------- | ------------------------------------------- | ---------------------------------------------------------------------- |
+| Identity   | Generic three-card banner                   | Mark, logo (light and dark), icon, banner and social preview           |
+| README     | Long overview                               | Problem, quick start, real integration, replay, compatibility, limits  |
+| Guides     | Topic pages                                 | Eleven tutorials, reference, explanations, index by goal               |
+| Examples   | `.mjs` fixtures the CLI could not run as is | Nine runnable projects with a test that fixes their verdicts           |
+| Validation | Formatting                                  | Links, embedded files, code, flags, versions and outputs checked in CI |
+| Screens    | One old capture                             | Five captures of real runs with synthetic data                         |
 
 ## Inconsistencies fixed
 
@@ -26,25 +26,32 @@ Local only: not pushed, not merged. Versions unchanged.
 
 ## Validation
 
-| Check                                                  | Result                                       |
-| ------------------------------------------------------ | -------------------------------------------- |
-| Tests, Windows 11, Node 26.13.1                        | 841 passed, 6 skipped                        |
-| Tests, Linux (Docker), Node 22                         | 840 passed, 7 skipped                        |
-| `test:packed`, `pnpm audit`, lint, typecheck, Prettier | pass                                         |
-| Examples installed from this branch's archives         | as documented                                |
-| Examples with published `0.2.2`                        | all run except `support` and `devops`        |
-| Relative links, anchors, embedded files                | pass                                         |
-| Mermaid diagrams                                       | 4 of 4 render                                |
-| TypeScript blocks with imports, compiled once          | no unknown API; fragments need app variables |
-| README rendered locally: light, dark, 390 px           | readable                                     |
+Run by `pnpm test` and `pnpm test:packed`, so also by CI:
+
+- Relative links, anchors, images and embedded source files.
+- 41 TypeScript and JavaScript sources checked against the built types;
+  JavaScript only for names a package does not export.
+- `@causign/*` import paths, JSON blocks, CLI commands and flags, and that no
+  install command names an unpublished version.
+- `PASS`, `FAIL` and `ERROR` lines shown in the README and tutorials, against
+  real CLI output.
+- The nine example projects installed from the packed archives, outside the
+  repository.
+
+Combined with the release-governance changes, Windows 11: 870 tests passed, 6
+skipped; lint, typecheck, Prettier, generated files, packed acceptance and
+`pnpm audit` pass. CI results are on the pull requests.
+
+Checked by hand: Mermaid (4 of 4 render), README in light, dark and 390 px.
 
 ## Not validated and limitations
 
-- The README was rendered locally, not by GitHub. External links and badges were
-  not checked by a script.
-- TypeScript blocks are not compiled in CI.
-- Tutorial expected outputs are abridged from real runs and are not rechecked
-  automatically; the example verdicts are.
+- Fragments without `import` or `export` are not compiled.
+- Configuration is compiled and parsed as code; only the example projects load it.
+- Expected outputs omit what the pages abbreviate with `…`; extra lines of real
+  output are not detected.
+- External links and badges are not checked by a script.
+- The CI badge shows no status until `ci.yml` has run on `main`.
 - The CI workflow in the tutorials was not run in a consumer repository.
 - Code inside the banner is not legible at phone width; the headline is.
 - The audits and designs under `docs/` were not revised.
