@@ -224,6 +224,25 @@ export interface ScenarioDefinition {
   approvalDecisions?: ApprovalDecision[];
   assertions: AssertionDefinition[];
   requirements: string[];
+  /**
+   * @minItems 1
+   */
+  expectedProviderFailures?: [
+    (
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    ),
+    ...(
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    )[]
+  ];
   unmockedTools?: "reject" | "allow";
   timeoutMs: number;
   skipReason?: string;
@@ -291,6 +310,7 @@ export interface CausignConfig {
   evaluators: {
     [k: string]: EvaluatorConfiguration;
   };
+  redaction?: RedactionRules;
   metadata?: {
     [k: string]: JsonValue;
   };
@@ -303,6 +323,7 @@ export interface AgentReference {
   command: string;
   args: string[];
   cwd?: string;
+  inheritEnv?: "all" | string[];
   env?: {
     [k: string]: string;
   };
@@ -323,8 +344,19 @@ export interface EvaluatorConfiguration {
     [k: string]: JsonValue;
   };
 }
+/**
+ * This interface was referenced by `CausignConfig`'s JSON-Schema
+ * via the `definition` "RedactionRules".
+ */
+export interface RedactionRules {
+  env?: string[];
+  fields?: string[];
+  values?: string[];
+  prefixes?: string[];
+}
 }
 export type CausignConfig = ConfigContracts.CausignConfig;
+export type RedactionRules = ConfigContracts.RedactionRules;
 export type AgentReference = ConfigContracts.AgentReference;
 export type EvaluatorConfiguration = ConfigContracts.EvaluatorConfiguration;
 
@@ -531,6 +563,25 @@ export interface RunPlan {
   requirements: string[];
   interceptions: ToolMock[];
   approvalDecisions: ApprovalDecision[];
+  /**
+   * @minItems 1
+   */
+  expectedProviderFailures?: [
+    (
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    ),
+    ...(
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    )[]
+  ];
   unmockedTools?: "reject" | "allow";
   assertions: AssertionDefinition[];
   limits: ExecutionLimits;
@@ -542,6 +593,7 @@ export interface AgentReference {
   command: string;
   args: string[];
   cwd?: string;
+  inheritEnv?: "all" | string[];
   env?: {
     [k: string]: string;
   };
@@ -618,6 +670,14 @@ export type StaticResponse =
       kind: "error";
       value: JsonValue;
     };
+export type ModelControl =
+  | {
+      mode: "record";
+    }
+  | {
+      mode: "replay";
+      calls: RecordedCall[];
+    };
 
 export interface Hello {
   protocol: "causign/1";
@@ -673,6 +733,14 @@ export interface RunStart {
     interceptAll?: boolean;
     interceptions: ToolMock[];
     approvalDecisions: ApprovalDecision[];
+    models?: ModelControl;
+    expectedProviderFailures?: (
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    )[];
     limits: ExecutionLimits;
   };
   runId: string;
@@ -685,6 +753,13 @@ export interface ToolMock {
 export interface ApprovalDecision {
   decision: "grant" | "reject";
   input?: JsonValue;
+}
+export interface RecordedCall {
+  request: string;
+  kind: "generate" | "stream";
+  response?: JsonValue;
+  error?: JsonValue;
+  unreplayable?: string;
 }
 export interface ExecutionLimits {
   handshakeTimeoutMs?: number;
@@ -989,6 +1064,8 @@ export type Hello = ProtocolContracts.Hello;
 export type AdapterReady = ProtocolContracts.AdapterReady;
 export type Configure = ProtocolContracts.Configure;
 export type AdapterConfigured = ProtocolContracts.AdapterConfigured;
+export type ModelControl = ProtocolContracts.ModelControl;
+export type RecordedCall = ProtocolContracts.RecordedCall;
 export type RunStart = ProtocolContracts.RunStart;
 export type RunStarted = ProtocolContracts.RunStarted;
 export type RunCancel = ProtocolContracts.RunCancel;
@@ -1057,6 +1134,14 @@ export type StaticResponse =
   | {
       kind: "error";
       value: JsonValue;
+    };
+export type ModelControl =
+  | {
+      mode: "record";
+    }
+  | {
+      mode: "replay";
+      calls: RecordedCall[];
     };
 
 export interface Trace {
@@ -1135,6 +1220,14 @@ export interface RunStart {
     interceptAll?: boolean;
     interceptions: ToolMock[];
     approvalDecisions: ApprovalDecision[];
+    models?: ModelControl;
+    expectedProviderFailures?: (
+      | "provider-unavailable"
+      | "provider-rate-limited"
+      | "provider-authentication"
+      | "provider-timeout"
+      | "provider-error"
+    )[];
     limits: ExecutionLimits;
   };
   runId: string;
@@ -1147,6 +1240,13 @@ export interface ToolMock {
 export interface ApprovalDecision {
   decision: "grant" | "reject";
   input?: JsonValue;
+}
+export interface RecordedCall {
+  request: string;
+  kind: "generate" | "stream";
+  response?: JsonValue;
+  error?: JsonValue;
+  unreplayable?: string;
 }
 export interface ExecutionLimits {
   handshakeTimeoutMs?: number;

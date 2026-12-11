@@ -32,6 +32,10 @@ export interface BridgeOptions {
   ) => Promise<"grant" | "reject">;
   controlApprovals?: boolean;
   observeApprovals?: boolean;
+  /** Set by adapters that honor `context.expectedProviderFailures`. */
+  controlProviderFailures?: boolean;
+  /** Set by adapters that record and replay model responses. */
+  controlModelReplay?: boolean;
 }
 // Why a value should not be serialized, found without doing the full work.
 // Only own enumerable accessors are detected; as with JSON.stringify, toJSON and
@@ -155,6 +159,14 @@ export async function serveAgent(
       ? []
       : ["control.approvals"]),
     ...(options.observations ?? []),
+    ...(options.controlModelReplay &&
+    options.observations?.includes("observe.modelCalls")
+      ? ["control.modelReplay"]
+      : []),
+    ...(options.controlProviderFailures &&
+    options.observations?.includes("observe.modelCalls")
+      ? ["control.providerFailures"]
+      : []),
   ];
   // Evidence for one value. A quarter of the output buffer leaves room for
   // concurrent calls; whatever is already queued reduces the allowance.
@@ -386,7 +398,8 @@ export async function serveAgent(
           "A tool or approval was requested after the run completed; await that work before returning",
         );
         if (output.destroyed || output.writableEnded) return;
-        const tool = typeof name === "string" && name ? name : "(unnamed)";
+        const tool =
+          typeof name === "string" && name ? name.slice(0, 512) : "(unnamed)";
         const input = {
           "causign.unrecorded": "requested after the run completed",
         };
@@ -410,7 +423,8 @@ export async function serveAgent(
                     },
             }),
           ) + "\n";
-        if (output.writableLength + Buffer.byteLength(line) > maxOutput) return;
+        // The buffer limit does not apply: it is one short frame per run, and
+        // dropping it would let the run pass.
         // serveAgent may have returned and removed its own listener.
         output.once("error", () => {});
         send(line);
@@ -456,6 +470,12 @@ export async function serveAgent(
     };
     const context: AgentContext = {
       signal: run.abort.signal,
+      ...(message.payload.models ? { models: message.payload.models } : {}),
+      ...(message.payload.expectedProviderFailures
+        ? {
+            expectedProviderFailures: message.payload.expectedProviderFailures,
+          }
+        : {}),
       diagnostic,
       rejectTool(name, input, rejection) {
         requesting("tool.requested", name);
@@ -607,8 +627,12 @@ export async function serveAgent(
       modelCompleted(op, payload) {
         event("model.completed", payload, op);
       },
-      modelFailed(op, value) {
-        event("model.failed", { error: error(value) }, op);
+      modelFailed(op, value, { code, call } = {}) {
+        const extra = {
+          ...(code ? { code } : {}),
+          ...(call ? { details: { "causign.call": call } } : {}),
+        };
+        event("model.failed", { error: { ...error(value), ...extra } }, op);
       },
       reportUsage(value) {
         active();
@@ -651,7 +675,11 @@ export async function serveAgent(
             ...(usage ? { usage } : {}),
           })),
         (e) =>
-          isInfrastructureError(e) && !thrownByTools.has(e)
+          isInfrastructureError(e) &&
+          !thrownByTools.has(e) &&
+          // A declared failure is the behavior under test: letting it escape
+          // is the agent failing, not an outage.
+          !context.expectedProviderFailures?.includes(e.code)
             ? // The run says nothing about the agent: it could not be judged.
               finish("run.errored", () => ({
                 error: { ...error(e), code: e.code },

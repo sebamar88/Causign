@@ -18,6 +18,7 @@ import {
   type AgentReference,
   type AssertionResult,
   type Diagnostic,
+  type RedactionRules,
 } from "@causign/protocol";
 import { messageEvidence } from "./assertions/output.js";
 import {
@@ -45,16 +46,38 @@ import {
   redactText,
   redactRaw,
   redactPlan,
+  redactAgent,
+  redactDefinition,
+  redactEvaluators,
   redactResult,
   redactTrace,
   environmentSecrets,
+  ruleSecrets,
+  learnSecrets,
+  checkRules,
+  mergeRules,
 } from "./redact.js";
 import { scenarioStatus } from "./results.js";
+import { buildId, fingerprint, modelsOf } from "./identity.js";
+import {
+  recordedCalls,
+  replayable,
+  type Recording,
+  type RecordedScenario,
+} from "./recording.js";
 export { suiteExitCode } from "./results.js";
 export { runSuite } from "./suite.js";
 export interface RunOptions {
   limits?: TransportLimits;
   signal?: AbortSignal;
+  /** What else to keep out of saved evidence. A scenario takes it from
+   * `config.redaction`; pass it here when replaying a plan. */
+  redaction?: RedactionRules;
+  /** Records each run's model responses, or answers its model calls from a
+   * recording. The adapter must negotiate `control.modelReplay`. */
+  models?:
+    | { record: (scenarioId: string, calls: RecordedScenario) => void }
+    | { replay: Recording };
   evaluatorRegistry?: EvaluatorRegistry;
   evaluatorModuleLoader?: EvaluatorModuleLoader;
   connectionFactory?: (
@@ -63,6 +86,10 @@ export interface RunOptions {
   ) => ProcessConnection;
   onPlan?: (plan: RunPlan) => void | Promise<void>;
   onTrace?: (trace: Trace) => void | Promise<void>;
+  /** The values removed from a finished scenario. A value may be learned in one
+   * scenario and appear in the artifacts of an earlier one: pass the union to
+   * `redactArtifacts` before saving several scenarios together. */
+  onSecrets?: (secrets: readonly string[]) => void;
 }
 const envelope = () => ({
   protocol: "causign/1" as const,
@@ -106,6 +133,7 @@ class Deadline {
   }
 }
 interface Context {
+  adapter: { name: string; version: string };
   session: ProtocolSession;
   iterator: AsyncIterator<import("./transport/jsonl.js").ReceivedFrame>;
   deadline: Deadline;
@@ -125,7 +153,8 @@ async function startupDiagnostics(
   connection: ProcessConnection,
   agent: AgentReference,
   message: string,
-  secrets: readonly string[],
+  secrets: string[],
+  rules: RedactionRules | undefined,
 ): Promise<ScenarioResult["diagnostics"]> {
   // Closing first lets the exit status and the last of stderr arrive.
   await connection.close();
@@ -137,17 +166,22 @@ async function startupDiagnostics(
       : exit?.signal
         ? `ended by ${exit.signal}`
         : "exit status unknown";
+  learnSecrets(secrets, stderr?.text, rules);
   const command = [agent.command, ...agent.args].join(" ");
   return [
     {
       kind: "setup-error",
-      message: `${message} (command: ${command}; ${status})`,
+      message: `${message} (command: ${command}; ${status})${
+        message === "Disconnected during handshake"
+          ? ". An agent must speak causign/1 on stdio, for example through serveAgent"
+          : ""
+      }`,
     },
     ...(stderr?.totalBytes
       ? [
           {
             kind: "stderr",
-            message: redactText(stderr.text, secrets, stderr.truncated).slice(
+            message: redactRaw(stderr.text, secrets, stderr.truncated).slice(
               0,
               8192,
             ),
@@ -161,6 +195,7 @@ async function handshake(
   connection: ProcessConnection,
   options: RunOptions,
   required: string[],
+  secrets: string[] = [...(connection.secrets ?? [])],
 ): Promise<{
   context: Context;
   ready: Extract<ProtocolMessage, { type: "adapter.ready" }>;
@@ -181,12 +216,14 @@ async function handshake(
     session.accept(hello, "runner");
     await deadline.wait(connection.send(hello));
     const f = await deadline.wait(iterator.next());
-    if (f.done || f.value.diagnostic || !f.value.message)
+    if (f.done || f.value.diagnostic || !f.value.message) {
+      if (!f.done) learnSecrets(secrets, f.value.raw, options.redaction);
       throw new Error(
         f.done || !f.value.diagnostic
           ? "Disconnected during handshake"
-          : frameProblem(f.value, connection.secrets ?? []),
+          : frameProblem(f.value, secrets),
       );
+    }
     const ready = validateMessage(f.value.message);
     validateDirection(ready, "adapter");
     validateCorrelation(ready, new Map([[hello.id, hello]]));
@@ -209,7 +246,8 @@ async function handshake(
       if (ack.value.message.type !== "adapter.configured")
         throw new Error("Expected adapter.configured");
     }
-    return { context: { session, iterator, deadline }, ready };
+    const { adapter } = ready.payload;
+    return { context: { adapter, session, iterator, deadline }, ready };
   } catch (e) {
     deadline.dispose();
     throw e;
@@ -217,7 +255,11 @@ async function handshake(
 }
 const stamped = (result: ScenarioResult): ScenarioResult => ({
   ...result,
-  metadata: { ...result.metadata, "causign.version": causignVersion },
+  metadata: {
+    ...result.metadata,
+    "causign.version": causignVersion,
+    "causign.build": buildId(),
+  },
 });
 export async function runScenario(
   def: ScenarioDefinition,
@@ -226,9 +268,13 @@ export async function runScenario(
 ): Promise<ScenarioResult> {
   // Filled as soon as the agent is resolved; applied at the single exit.
   const secrets: string[] = [];
-  return stamped(
-    redactResult(await runScenarioWith(def, config, options, secrets), secrets),
-  );
+  options = {
+    ...options,
+    redaction: mergeRules(config.redaction, options.redaction),
+  };
+  const result = await runScenarioWith(def, config, options, secrets);
+  options.onSecrets?.(secrets);
+  return stamped(redactResult(result, secrets));
 }
 async function runScenarioWith(
   def: ScenarioDefinition,
@@ -240,8 +286,15 @@ async function runScenarioWith(
   let context: Context | undefined;
   let agent: AgentReference | undefined;
   try {
+    checkRules(options.redaction);
     const prepared = prepareScenario(def, config);
-    secrets.push(...environmentSecrets(prepared.agent.env));
+    secrets.push(
+      ...longestFirst([
+        ...environmentSecrets(prepared.agent.env),
+        ...ruleSecrets(options.redaction, prepared.agent.env),
+      ]),
+    );
+    learnSecrets(secrets, prepared, options.redaction);
     if (prepared.definition.skipReason)
       return {
         schemaVersion: "1",
@@ -253,6 +306,18 @@ async function runScenarioWith(
         ],
       };
     agent = prepared.agent;
+    // Checked before anything starts.
+    if (options.models && "replay" in options.models)
+      replayable(options.models.replay, def.id);
+    const requirements = options.models
+      ? [
+          ...new Set([
+            ...prepared.requirements,
+            "observe.modelCalls",
+            "control.modelReplay",
+          ]),
+        ]
+      : prepared.requirements;
     connection = (options.connectionFactory ?? openProcess)(
       prepared.agent,
       options.limits ?? {},
@@ -260,10 +325,14 @@ async function runScenarioWith(
     const handshakeResult = await handshake(
       connection,
       options,
-      prepared.requirements,
+      requirements,
+      secrets,
     );
     context = handshakeResult.context;
-    const negotiated = negotiateScenario(prepared, handshakeResult.ready);
+    const negotiated = negotiateScenario(
+      { ...prepared, requirements },
+      handshakeResult.ready,
+    );
     if (negotiated.status !== "READY")
       return {
         schemaVersion: "1",
@@ -287,6 +356,19 @@ async function runScenarioWith(
     const plan = validatePlan({
       ...negotiated.plan,
       limits: { ...negotiated.plan.limits, ...options.limits },
+      metadata: {
+        ...negotiated.plan.metadata,
+        "causign.build": buildId(),
+        "causign.adapter": { ...context.adapter },
+        // Of the redacted forms: no secret takes part in a saved hash.
+        "causign.scenario": fingerprint(
+          redactDefinition(prepared.definition, secrets),
+        ),
+        "causign.configuration": fingerprint({
+          agent: redactAgent(prepared.agent, secrets),
+          evaluators: redactEvaluators(prepared.evaluators, secrets),
+        }),
+      },
     });
     const registry =
       options.evaluatorRegistry ??
@@ -311,7 +393,13 @@ async function runScenarioWith(
       assertions: [],
       diagnostics:
         connection && agent && !context && !interrupted
-          ? await startupDiagnostics(connection, agent, reason(e), secrets)
+          ? await startupDiagnostics(
+              connection,
+              agent,
+              reason(e),
+              secrets,
+              options.redaction,
+            )
           : [
               {
                 kind: interrupted ? "interrupted" : "setup-error",
@@ -329,11 +417,29 @@ export async function executePlan(
   connection: ProcessConnection,
   options: RunOptions = {},
 ): Promise<ScenarioResult> {
+  try {
+    checkRules(options.redaction);
+  } catch (e) {
+    await connection.close();
+    return stamped({
+      schemaVersion: "1",
+      scenarioId: "invalid-scenario",
+      status: "ERROR",
+      assertions: [],
+      diagnostics: [
+        {
+          kind: "setup-error",
+          message: `Invalid redaction rules: ${reason(e)}`,
+        },
+      ],
+    });
+  }
   // Plans produced by Causign hold no values. A hand-built plan might.
   // The connection knows the values it passed to the agent.
   let secrets = longestFirst([
     ...(connection.secrets ?? []),
     ...environmentSecrets(undefined),
+    ...ruleSecrets(options.redaction, undefined),
   ]);
   try {
     secrets = longestFirst([
@@ -343,6 +449,7 @@ export async function executePlan(
   } catch {
     // An invalid plan is reported by validation below.
   }
+  learnSecrets(secrets, input, options.redaction);
   return stamped(
     redactResult(
       await executePlanWith(input, connection, options, secrets),
@@ -360,6 +467,11 @@ async function executePlanWith(
   let context: Context | undefined;
   try {
     plan = structuredClone(validatePlan(input));
+    // Replaying a plan runs the agent against its live model.
+    if (options.models || plan.requirements.includes("control.modelReplay"))
+      throw new Error(
+        "executePlan does not record or replay model responses; run the scenario instead",
+      );
     if (!plan.assertions.length)
       throw new Error(
         "This plan declares no assertions, so it cannot verify anything",
@@ -418,7 +530,7 @@ async function executeConfigured(
   connection: ProcessConnection,
   options: RunOptions,
   context: Context,
-  secrets: readonly string[],
+  secrets: string[],
 ): Promise<ScenarioResult> {
   const runId = `run_${randomUUID()}`,
     limits = { ...defaultTransportLimits, ...plan.limits, ...options.limits },
@@ -428,6 +540,7 @@ async function executeConfigured(
       limits.maxTraceBytes,
       limits.maxMessages,
       secrets,
+      options.redaction,
     ),
     trace = collector.trace;
   const { session, iterator, deadline } = context;
@@ -444,6 +557,14 @@ async function executeConfigured(
   try {
     deadline.arm(limits.scenarioTimeoutMs);
     start = performance.now();
+    const models = !options.models
+      ? undefined
+      : "record" in options.models
+        ? { mode: "record" as const }
+        : {
+            mode: "replay" as const,
+            calls: replayable(options.models.replay, plan.scenarioId),
+          };
     await send({
       ...envelope(),
       type: "run.start",
@@ -454,6 +575,10 @@ async function executeConfigured(
         ...(plan.unmockedTools === "reject" ? { interceptAll: true } : {}),
         approvalDecisions: plan.approvalDecisions,
         limits: plan.limits,
+        ...(models ? { models } : {}),
+        ...(plan.expectedProviderFailures
+          ? { expectedProviderFailures: plan.expectedProviderFailures }
+          : {}),
       },
     });
     while (true) {
@@ -660,17 +785,81 @@ async function executeConfigured(
         ? `The agent was ended by ${exit.signal} after the run`
         : `The agent exited with code ${exit.code} after the run`,
     });
+  learnSecrets(secrets, connection.stderr.text, options.redaction);
   if (connection.stderr.totalBytes)
     collector.diagnostic({
       kind: "stderr",
-      message: connection.stderr.text,
+      message: redactRaw(
+        connection.stderr.text,
+        secrets,
+        connection.stderr.truncated,
+      ),
       truncated: connection.stderr.truncated,
     });
+  // An adapter that took the recording and called the provider anyway.
+  if (
+    options.models &&
+    "replay" in options.models &&
+    trace.events.some(
+      ({ message }) =>
+        message.type === "model.started" &&
+        message.payload.metadata?.["causign.replayed"] !== true,
+    )
+  ) {
+    error = true;
+    collector.diagnostic({
+      kind: "replay-not-honored",
+      message: "The adapter made a model call that was not replayed",
+    });
+  }
+  // A run that went on after a failed model call is judged by its assertions,
+  // but the failure must not vanish from the result.
+  if (
+    trace.terminal?.source === "adapter" &&
+    trace.terminal.type !== "run.errored"
+  ) {
+    const codes = trace.events.flatMap(({ message }) =>
+      message.type === "model.failed"
+        ? [message.payload.error.code ?? "provider-error"]
+        : [],
+    );
+    if (codes.length)
+      collector.diagnostic({
+        kind: "model-call-failed",
+        message: `${codes.length} model call(s) failed (${[...new Set(codes)].join(", ")})${trace.terminal.type === "run.completed" ? " and the run went on" : ""}`,
+      });
+  }
+  // Only the declared failures are the behavior under test, and without one of
+  // them nothing about degradation was shown.
+  if (plan.expectedProviderFailures && trace.completeness === "complete") {
+    const declared: readonly string[] = plan.expectedProviderFailures;
+    const failures = trace.events.flatMap(({ message }) =>
+      message.type === "model.failed"
+        ? [message.payload.error.code ?? "provider-error"]
+        : [],
+    );
+    const undeclared = failures.find((code) => !declared.includes(code));
+    if (undeclared || !failures.length) {
+      error = true;
+      collector.diagnostic({
+        kind: undeclared ?? "expected-failure-not-observed",
+        message: undeclared
+          ? `A model call failed with ${undeclared}, which the scenario does not expect`
+          : `The scenario expects a provider failure (${declared.join(", ")}) and none occurred`,
+      });
+    }
+  }
+  const replayed = !!options.models && "replay" in options.models;
+  if (options.models && "record" in options.models)
+    options.models.record(plan.scenarioId, recordedCalls(trace, secrets));
+  const durationMs =
+    start === undefined ? undefined : (end ?? performance.now()) - start;
+  // The duration of a replay says nothing about the latency of the agent.
   const metrics = {
-    ...(start !== undefined
-      ? { executionLatencyMs: (end ?? performance.now()) - start }
+    ...(durationMs !== undefined && !replayed
+      ? { executionLatencyMs: durationMs }
       : {}),
-    latencyComplete: !error && trace.completeness === "complete",
+    latencyComplete: !replayed && !error && trace.completeness === "complete",
   };
   const assertions = await evaluateAssertions(
     plan,
@@ -679,12 +868,30 @@ async function executeConfigured(
     options.evaluatorRegistry ?? {},
   );
   assertions.push(...unmockedViolation(trace));
+  const models = modelsOf(trace);
+  // An evaluator may quote something the run itself never recorded.
+  learnSecrets(secrets, assertions, options.redaction);
   const result: ScenarioResult = {
     schemaVersion: "1",
     scenarioId: plan.scenarioId,
     planId: plan.id,
     runId,
     traceId: trace.id,
+    metadata: {
+      // What the plan describes, and what actually answered this time.
+      ...Object.fromEntries(
+        ["causign.scenario", "causign.configuration"].flatMap((key) =>
+          plan.metadata && Object.hasOwn(plan.metadata, key)
+            ? [[key, plan.metadata[key]!]]
+            : [],
+        ),
+      ),
+      "causign.adapter": { ...context.adapter },
+      ...(models.length ? { "causign.models": models } : {}),
+      ...(options.models
+        ? { "causign.modelResponses": replayed ? "replayed" : "recorded" }
+        : {}),
+    },
     status: violated(plan, assertions)
       ? "FAIL"
       : scenarioStatus(
@@ -699,7 +906,7 @@ async function executeConfigured(
       ...structuredClone(trace.diagnostics),
       ...unusedMocks(plan, trace),
     ],
-    executionDurationMs: metrics.executionLatencyMs,
+    executionDurationMs: durationMs,
   };
   try {
     await options.onTrace?.(structuredClone(redactTrace(trace, secrets)));

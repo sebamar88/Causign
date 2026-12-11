@@ -17,7 +17,7 @@ function triggers(workflow) {
   return keys;
 }
 
-// Merging into main is the deliberate act; nothing else may publish.
+// Only an explicit dispatch publishes; merging into main never does.
 describe("publish workflow safeguards", () => {
   it("reads triggers past blank lines and comments", () => {
     expect(
@@ -25,21 +25,41 @@ describe("publish workflow safeguards", () => {
     ).toEqual(["workflow_dispatch", "push"]);
   });
 
-  it("runs on a push to main, or by hand to retry, and only from main", async () => {
-    const workflow = (
-      await readFile(".github/workflows/publish.yml", "utf8")
-    ).replaceAll("\r\n", "\n");
-    expect(triggers(workflow)).toEqual(["push", "workflow_dispatch"]);
-    expect(workflow).toContain("push:\n    branches: [main]\n");
-    expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
-    expect(workflow).toContain("environment: prd");
+  it("runs only when dispatched, from main, for a named commit and version", async () => {
+    const workflow = await read("publish");
+    expect(triggers(workflow)).toEqual(["workflow_dispatch"]);
+    for (const input of ["commit", "version", "dry_run", "historic"])
+      expect(workflow).toMatch(new RegExp(`^      ${input}:$`, "m"));
+    expect(jobs(workflow).authorize).toContain("--authorize");
+    // Inputs reach the shell as variables, never as part of the command.
+    expect(workflow).not.toMatch(/run:.*\$\{\{ *inputs/);
+    expect(workflow).toMatch(
+      /concurrency:\n {2}group: npm-publish\n {2}cancel-in-progress: false/,
+    );
   });
 
   it("accepts a commit on main once, not in two workflows", async () => {
-    const ci = await readFile(".github/workflows/ci.yml", "utf8");
-    expect(triggers(ci)).toEqual(["pull_request", "workflow_call"]);
+    expect(triggers(await read("ci"))).toEqual([
+      "pull_request",
+      "push",
+      "workflow_call",
+    ]);
   });
 });
+
+/** The text of each job, keyed by its id. */
+function jobs(workflow) {
+  const body = workflow.split("\njobs:\n")[1];
+  const parts = body.split(/^ {2}([a-z][a-z-]*):\n/m).slice(1);
+  const found = {};
+  for (let i = 0; i < parts.length; i += 2) found[parts[i]] = parts[i + 1];
+  return found;
+}
+const read = async (name) =>
+  (await readFile(`.github/workflows/${name}.yml`, "utf8")).replaceAll(
+    "\r\n",
+    "\n",
+  );
 
 // The packages are released together, and adapters announce their version.
 describe("lockstep versions", () => {
@@ -57,7 +77,9 @@ describe("lockstep versions", () => {
     ]) {
       const text = await readFile(file, "utf8");
       const announced = [
-        ...text.matchAll(/[Vv]ersion(?::| \?\?| =) "(\d+\.\d+\.\d+)"/g),
+        ...text.matchAll(
+          /[Vv]ersion(?::| \?\?| =) "(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"/g,
+        ),
       ];
       expect(announced.length, file).toBeGreaterThan(0);
       for (const [, version] of announced) found.set(file, version);
@@ -92,27 +114,39 @@ describe("trusted publishing", () => {
   });
 });
 
-/** The text of each job, keyed by its id. */
-function jobs(workflow) {
-  const body = workflow.replaceAll("\r\n", "\n").split("\njobs:\n")[1];
-  const parts = body.split(/^ {2}([a-z][a-z-]*):\n/m).slice(1);
-  const found = {};
-  for (let i = 0; i < parts.length; i += 2) found[parts[i]] = parts[i + 1];
-  return found;
-}
-const read = (name) => readFile(`.github/workflows/${name}.yml`, "utf8");
-
 describe("release gate", () => {
   it("publishes only after the whole acceptance workflow passed", async () => {
-    const { acceptance, pack, publish } = jobs(await read("publish"));
+    const { authorize, acceptance, plan, publish } = jobs(
+      await read("publish"),
+    );
+    expect(authorize).toBeDefined();
+    expect(acceptance).toContain("needs: authorize");
     expect(acceptance).toContain("uses: ./.github/workflows/ci.yml");
-    expect(pack).toContain("needs: acceptance");
-    expect(publish).toContain("needs: pack");
-    // Without a pending version there is nothing to publish.
-    expect(publish).toContain("if: needs.pack.outputs.pending == 'true'");
+    expect(plan).toContain("needs: acceptance");
+    expect(publish).toContain("needs: [acceptance, plan]");
+    expect(publish).toContain(
+      "if: ${{ !inputs.dry_run && needs.plan.outputs.pending == 'true' }}",
+    );
     // A condition such as always() would let a failed dependency through.
-    expect(pack + publish).not.toMatch(/always\(\)|failure\(\)|cancelled\(\)/);
-    expect(await read("ci")).toContain("workflow_call:");
+    expect(plan + publish).not.toMatch(/always\(\)|failure\(\)|cancelled\(\)/);
+  });
+
+  it("packs once and tests and publishes those archives", async () => {
+    const { pack, acceptance } = jobs(await read("ci"));
+    const { plan, publish } = jobs(await read("publish"));
+    expect(pack).toContain("--pack");
+    expect(acceptance).toContain("needs: pack");
+    expect(acceptance).toContain("CAUSIGN_ARCHIVES:");
+    for (const job of [acceptance, plan, publish]) {
+      expect(job).toContain("actions/download-artifact@");
+      expect(job).toContain("name: release-archives");
+    }
+    for (const job of [plan, publish]) {
+      expect(job).not.toMatch(/--pack|pnpm|tsc|npm (ci|install|pack)/);
+      expect(job).toContain(
+        "CAUSIGN_MANIFEST_SHA256: ${{ needs.acceptance.outputs.manifest-sha256 }}",
+      );
+    }
   });
 
   it("gives publishing rights only to a job that installs nothing", async () => {
@@ -121,8 +155,9 @@ describe("release gate", () => {
     expect(publish).toContain("id-token: write");
     expect(publish).toContain("environment: prd");
     expect(publish).not.toMatch(/pnpm|npm (ci|install)/);
-    expect(workflow.split(/\r?\njobs:\r?\n/)[0]).not.toContain("id-token");
+    expect(workflow.split("\njobs:\n")[0]).not.toContain("id-token");
     expect(Object.values(others).join()).not.toContain("id-token");
+    expect(await read("ci")).not.toContain("id-token");
   });
 
   it("pins every external action to a commit", async () => {

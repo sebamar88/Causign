@@ -138,14 +138,16 @@ await serveAgent(
 - One model per handler, and model calls one after another. Concurrent calls that
   both request tools end in `ERROR`.
 - If the last model call failed, the result is `ERROR` even when your code
-  recovered with a fallback answer. Retries that succeed are fine.
+  recovered with a fallback answer, unless the scenario declares that failure in
+  `expectedProviderFailures`. Retries that succeed are fine.
 
-| Supported                                        | Not supported              |
-| ------------------------------------------------ | -------------------------- |
-| `generateText`, `streamText`, your call settings | Cost estimation            |
-| Messages (quickstart only), model calls, usage   | Native approvals           |
-| Tool intent, execution, result, rejection        | Embedding and image models |
-| Tool interception and cooperative cancellation   | Mocking model responses    |
+| Supported                                        | Not supported                     |
+| ------------------------------------------------ | --------------------------------- |
+| `generateText`, `streamText`, your call settings | Cost estimation                   |
+| Messages (quickstart only), model calls, usage   | Native approvals                  |
+| Tool intent, execution, result, rejection        | Embedding and image models        |
+| Tool interception and cooperative cancellation   | Scripting model responses         |
+| Record and replay of model responses             | Replaying files or failed streams |
 
 Tools need local execute functions and JSON values. Provider/declaration-only
 tools, `needsApproval`, async generators and async iterable results are

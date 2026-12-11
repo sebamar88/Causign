@@ -4,6 +4,7 @@ import type {
   ModelStarted,
   ModelCompleted,
   Usage,
+  ModelControl,
 } from "@causign/protocol";
 /** An approval for one tool call, as returned by requestToolApproval. */
 export interface ToolApproval {
@@ -43,7 +44,16 @@ export interface AgentContext {
   message(payload: MessageCreated["payload"]): void;
   modelStarted(payload: ModelStarted["payload"]): string;
   modelCompleted(operationId: string, payload: ModelCompleted["payload"]): void;
-  modelFailed(operationId: string, error: JsonValue): void;
+  modelFailed(
+    operationId: string,
+    error: JsonValue,
+    /** The failure's classification and, while recording, the call. */
+    info?: { code?: string; call?: JsonValue },
+  ): void;
+  /** Provider failures the scenario declares as what it tests. For adapters. */
+  readonly expectedProviderFailures?: readonly string[];
+  /** Set when the runner records or replays model responses. For adapters. */
+  readonly models?: ModelControl;
   reportUsage(usage: Usage): void;
   diagnostic(message: string): void;
 }

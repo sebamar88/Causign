@@ -89,7 +89,16 @@ function displayHistory() {
         "small",
         r.error
           ? "Report loading error"
-          : `${r.counts.FAIL} failed · ${r.counts.ERROR} errors · ${r.counts.PASS} passed`,
+          : [
+              `${r.counts.FAIL} failed`,
+              `${r.counts.ERROR} errors`,
+              `${r.counts.PASS} passed`,
+              ...(r.counts.INCOMPATIBLE
+                ? [`${r.counts.INCOMPATIBLE} incompatible`]
+                : []),
+              ...(r.counts.SKIP ? [`${r.counts.SKIP} skipped`] : []),
+              ...(r.replayed ? ["replayed"] : []),
+            ].join(" · "),
       ),
     );
     button.addEventListener("click", () => {
@@ -152,7 +161,7 @@ async function chooseReport(id: string) {
     report = value;
     const summary = reports.find((r) => r.id === id)!;
     element("run-meta").textContent =
-      `Artifact timestamp: ${summary.timestamp ?? "unavailable"} · Exit code: ${value.suite.exitCode}${value.suite.interrupted ? " · INTERRUPTED" : ""}`;
+      `Artifact timestamp: ${summary.timestamp ?? "unavailable"} · Exit code: ${value.suite.exitCode}${value.suite.interrupted ? " · INTERRUPTED" : ""}${summary.replayed ? " · REPLAYED MODEL RESPONSES, not a live run" : ""}`;
     const counts = element("counts");
     counts.replaceChildren();
     for (const status of [
@@ -178,6 +187,8 @@ async function chooseReport(id: string) {
       );
   } catch (e) {
     if (revision !== generation) return;
+    element("scenario-list").replaceChildren();
+    element("scenario-count").textContent = "0 visible";
     clearDetails("This report could not be loaded.");
     element("scenario-detail").append(
       warning(e instanceof Error ? e.message : String(e)),
@@ -218,7 +229,10 @@ function displayScenarios() {
     const button = node("button", undefined, "scenario-button");
     button.setAttribute("aria-current", String(index === selected));
     button.append(node("strong", result.scenarioId), badge(result.status));
-    if (result.executionDurationMs !== undefined)
+    // A replay's duration says nothing about the agent's latency.
+    if (result.metadata?.["causign.modelResponses"] === "replayed")
+      button.append(node("small", " · replayed", "muted"));
+    else if (result.executionDurationMs !== undefined)
       button.append(
         node(
           "small",
@@ -360,11 +374,14 @@ function renderDetail() {
   });
   if (!d.result.assertions.length)
     target.append(node("p", "No assertion results were recorded.", "muted"));
-  const diagnostics = [
-    ...(report?.suite.diagnostics ?? []),
-    ...d.result.diagnostics,
-    ...(d.trace?.diagnostics ?? []),
-  ];
+  // A trace repeats what the result already says.
+  const diagnostics = new Map(
+    [
+      ...(report?.suite.diagnostics ?? []),
+      ...d.result.diagnostics,
+      ...(d.trace?.diagnostics ?? []),
+    ].map((item) => [`${item.kind}\n${item.message}`, item]),
+  ).values();
   for (const diagnostic of diagnostics) {
     const block = node("details");
     block.append(

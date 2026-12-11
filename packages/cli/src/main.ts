@@ -1,11 +1,17 @@
 import { resolve, dirname, isAbsolute, basename } from "node:path";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { validateConfig } from "@causign/protocol";
+import { validateConfig, causignVersion } from "@causign/protocol";
 import {
   environmentSecrets,
   redactText,
+  createRecording,
+  parseRecording,
+  redactCalls,
+  type RecordedScenario,
   type EvaluatorModule,
 } from "@causign/core";
 import { discover, collectScenarios, importUserModule } from "./discover.js";
@@ -22,10 +28,34 @@ export interface CliIO {
   signal?: AbortSignal;
 }
 const help =
-  "Usage: causign init | discover --path root [--discoverer id] [--plugins manifest.json] [--json] | discover --source id --plugins manifest.json [--json] | inspect [files/globs] [--config path] | run [files/globs] [--config path] [--verbose] [--output-dir path] [--open] | report [--output-dir path] [--port number] [--no-open]";
+  "Usage: causign --version | init | discover --path root [--discoverer id] [--plugins manifest.json] [--json] | discover --source id --plugins manifest.json [--json] | inspect [files/globs] [--config path] | run [files/globs] [--config path] [--verbose] [--output-dir path] [--open] [--allow-all-skipped] [--record-model file | --replay-model file] | report [--output-dir path] [--port number] [--no-open]";
 export interface CliServices {
   viewReport?: typeof viewReport;
 }
+async function readRecording(path: string) {
+  try {
+    return parseRecording(await readFile(path, "utf8"));
+  } catch (error) {
+    throw new Error(
+      `Cannot use the recording ${path}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+/** Written aside and renamed, so the file is never seen half written. */
+async function writeRecording(path: string, text: string): Promise<void> {
+  const partial = `${path}.${process.pid}.tmp`;
+  try {
+    await writeFile(partial, text + "\n", { flag: "wx" });
+    // shortcut: two runs given the same new path can race; the last one wins.
+    if (existsSync(path))
+      throw new Error(`The recording ${path} already exists`);
+    await rename(partial, path);
+  } finally {
+    await rm(partial, { force: true });
+  }
+}
+
 export async function main(
   argv: string[],
   streams: CliIO,
@@ -48,6 +78,10 @@ export async function main(
       io.stdout(help);
       return 0;
     }
+    if (command === "--version" || command === "-v") {
+      io.stdout(causignVersion);
+      return 0;
+    }
     if (command === "discover") return await discoverCommand(args, io);
     if (command === "report")
       return await reportCommand(args, { ...streams, stderr: io.stderr });
@@ -55,18 +89,28 @@ export async function main(
     let configName = "causign.config.ts",
       output = ".causign/results",
       verbose = false,
-      open = false;
+      open = false,
+      allowAllSkipped = false,
+      recordPath: string | undefined,
+      replayPath: string | undefined;
     const filters: string[] = [];
     for (let index = 0; index < args.length; index++) {
       const arg = args[index];
-      if (arg === "--config" || arg === "--output-dir") {
+      const takesFile =
+        command === "run" &&
+        (arg === "--record-model" || arg === "--replay-model");
+      if (arg === "--config" || arg === "--output-dir" || takesFile) {
         const value = args[++index];
         if (!value || value.startsWith("--"))
           throw new Error(`Missing value for ${arg}`);
-        if (arg === "--config") configName = value;
+        if (arg === "--record-model") recordPath = resolve(cwd, value);
+        else if (arg === "--replay-model") replayPath = resolve(cwd, value);
+        else if (arg === "--config") configName = value;
         else output = value;
       } else if (arg === "--verbose") verbose = true;
       else if (arg === "--open" && command === "run") open = true;
+      else if (arg === "--allow-all-skipped" && command === "run")
+        allowAllSkipped = true;
       else if (arg.startsWith("-")) throw new Error(`Unknown option ${arg}`);
       else filters.push(arg);
     }
@@ -77,8 +121,28 @@ export async function main(
       );
       return 0;
     }
+    if (recordPath && replayPath)
+      throw new Error("Use --record-model or --replay-model, not both");
+    // Found out before any model is paid for.
+    if (recordPath && existsSync(recordPath))
+      throw new Error(`The recording ${recordPath} already exists`);
+    if (recordPath) await mkdir(dirname(recordPath), { recursive: true });
+    const scenarios = new Map<string, RecordedScenario>();
+    const models = recordPath
+      ? {
+          record: (id: string, calls: RecordedScenario) => {
+            scenarios.set(id, calls);
+          },
+        }
+      : replayPath
+        ? { replay: await readRecording(replayPath) }
+        : undefined;
     const configPath = resolve(cwd, configName),
       configDirectory = dirname(configPath);
+    if (!existsSync(configPath))
+      throw new Error(
+        `No configuration at ${configPath}. Run causign init, or pass --config path`,
+      );
     const config = structuredClone(
       validateConfig((await importUserModule(configPath)).default),
     );
@@ -94,12 +158,18 @@ export async function main(
       );
       return io.signal?.aborted ? 130 : 0;
     }
+    const learned = new Set<string>();
     const result = await runDefinitions(
       definitions,
       config,
       resolve(cwd, output),
       {
         signal: io.signal,
+        allowAllSkipped,
+        models,
+        onSecrets: (secrets) => {
+          for (const secret of secrets) learned.add(secret);
+        },
         evaluatorModuleLoader: async (specifier) => {
           const path = specifier.startsWith("file:")
             ? fileURLToPath(specifier)
@@ -111,6 +181,24 @@ export async function main(
       },
     );
     io.stdout(reportConsole(result.suite, { verbose }));
+    if (recordPath && !scenarios.size)
+      io.stdout("No model calls were recorded. No recording written");
+    else if (recordPath) {
+      // A later scenario may have revealed a value an earlier one recorded.
+      for (const one of scenarios.values())
+        one.calls = redactCalls(one.calls, [...learned]);
+      const recording = createRecording(Object.fromEntries(scenarios));
+      await writeRecording(recordPath, JSON.stringify(recording, null, 2));
+      const unusable = definitions
+        .map(({ id }) => id)
+        .filter((id) => {
+          const one = scenarios.get(id);
+          return !one?.complete || one.calls.some((call) => call.unreplayable);
+        });
+      io.stdout(
+        `Model recording: ${recordPath}${unusable.length ? `\nCannot be replayed: ${unusable.join(", ")}` : ""}`,
+      );
+    }
     if (result.artifactsWritten)
       io.stdout(
         `Artifacts directory: ${result.directory}\nResults: ${result.paths.results}\n${Object.values(

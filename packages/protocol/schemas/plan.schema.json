@@ -47,6 +47,20 @@
         "$ref": "https://causign.dev/schemas/scenario.schema.json#/definitions/ApprovalDecision"
       }
     },
+    "expectedProviderFailures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "provider-unavailable",
+          "provider-rate-limited",
+          "provider-authentication",
+          "provider-timeout",
+          "provider-error"
+        ],
+        "type": "string"
+      }
+    },
     "unmockedTools": {
       "enum": ["reject", "allow"],
       "type": "string"

@@ -19,6 +19,7 @@
         "$ref": "#/definitions/EvaluatorConfiguration"
       }
     },
+    "redaction": { "$ref": "#/definitions/RedactionRules" },
     "metadata": {
       "type": "object",
       "additionalProperties": {
@@ -29,6 +30,29 @@
   "required": ["schemaVersion", "agents", "evaluators"],
   "additionalProperties": false,
   "definitions": {
+    "RedactionRules": {
+      "title": "RedactionRules",
+      "type": "object",
+      "properties": {
+        "env": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "fields": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "values": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 4 }
+        },
+        "prefixes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 2 }
+        }
+      },
+      "additionalProperties": false
+    },
     "AgentReference": {
       "title": "AgentReference",
       "type": "object",
@@ -46,6 +70,15 @@
         "cwd": {
           "type": "string",
           "minLength": 1
+        },
+        "inheritEnv": {
+          "oneOf": [
+            { "const": "all" },
+            {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[^=\\u0000]+$" }
+            }
+          ]
         },
         "env": {
           "type": "object",

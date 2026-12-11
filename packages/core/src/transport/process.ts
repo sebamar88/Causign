@@ -53,6 +53,62 @@ export interface ProcessConnection {
       }
     | undefined;
 }
+/* What a program needs to start, find executables and write temporary files.
+ * None of these normally holds a credential. Windows itself adds several of them
+ * to every child, so a shorter list could not be honored there anyway. */
+const baseEnvironment =
+  process.platform === "win32"
+    ? [
+        "PATH",
+        "PATHEXT",
+        "SYSTEMROOT",
+        "WINDIR",
+        "SYSTEMDRIVE",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "USERNAME",
+        "USERDOMAIN",
+        "LOGONSERVER",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "PROGRAMFILES",
+      ]
+    : [
+        "PATH",
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "TMPDIR",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "TZ",
+      ];
+function childEnvironment({
+  env,
+  inheritEnv,
+}: AgentReference): NodeJS.ProcessEnv {
+  if (inheritEnv === undefined || inheritEnv === "all")
+    return env ? { ...process.env, ...env } : process.env;
+  // Names are case-insensitive on Windows only.
+  const key = (name: string) =>
+    process.platform === "win32" ? name.toUpperCase() : name;
+  const wanted = new Set([...baseEnvironment, ...inheritEnv].map(key));
+  const own = new Set(Object.keys(env ?? {}).map(key));
+  return {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([name]) => wanted.has(key(name)) && !own.has(key(name)),
+      ),
+    ),
+    ...env,
+  };
+}
 export function openProcess(
   agent: AgentReference,
   overrides: TransportLimits = {},
@@ -78,10 +134,22 @@ export function openProcess(
   const child = spawn(resolveExecutable(agent.command, agent.env), agent.args, {
     shell: false,
     cwd: agent.cwd,
-    env: agent.env ? { ...process.env, ...agent.env } : process.env,
+    env: childEnvironment(agent),
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
+    // On POSIX the agent leads its own process group, so that what it starts
+    // can be ended with it. The runner then owns delivery of interruptions.
+    detached: process.platform !== "win32",
   });
+  // Signals the agent and every descendant still in its group.
+  const killGroup = (signal: NodeJS.Signals) => {
+    try {
+      process.kill(-child.pid!, signal);
+    } catch {
+      // Not a group leader, as in tests with a fake child, or nothing left.
+      child.kill(signal);
+    }
+  };
   const output = child.stdout;
   // Keep readable mode active even while yielding to the consumer. Node resumes
   // child stdio on exit; a persistent readable listener prevents that auto-drain
@@ -108,6 +176,13 @@ export function openProcess(
     });
     child.once("close", (code, signal) => {
       ended = true;
+      // Descendants that outlived the agent without holding its pipes.
+      if (process.platform !== "win32" && child.pid)
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {
+          // The group is empty.
+        }
       exit = {
         code,
         signal,
@@ -150,9 +225,9 @@ export function openProcess(
           killer.kill();
         }, 250);
       } else {
-        child.kill("SIGTERM");
+        killGroup("SIGTERM");
         fallback = setTimeout(() => {
-          if (!ended) child.kill("SIGKILL");
+          if (!ended) killGroup("SIGKILL");
         }, 250);
       }
     }, limits.terminationGraceMs);

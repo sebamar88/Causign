@@ -14,6 +14,8 @@ export interface ReportSummary {
   counts: Record<ScenarioResult["status"], number>;
   exitCode?: number;
   interrupted?: boolean;
+  /** Model responses came from a recording, not from a live provider. */
+  replayed?: boolean;
   error?: string;
 }
 export interface LoadedReport {

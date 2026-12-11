@@ -1,12 +1,41 @@
 name: Causign release acceptance
-# Runs on pull requests. On main the publish workflow calls it, so that a commit
-# never asks for two sets of scarce macOS runners.
+# Runs on pull requests and on main. The publish workflow calls it too, and
+# publishes the archives that its pack job built and its acceptance jobs tested.
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_call:
+    outputs:
+      manifest-sha256:
+        value: ${{ jobs.pack.outputs.manifest-sha256 }}
 permissions:
   contents: read
 jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    outputs:
+      manifest-sha256: ${{ steps.pack.outputs.manifest-sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - id: pack
+        run: node scripts/publish-packages.mjs --pack release-archives
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-archives
+          path: release-archives/
+          if-no-files-found: error
+          # A re-run of all jobs replaces the archives and tests them again.
+          overwrite: true
   ai-sdk:
     name: AI SDK ${{ matrix.ai }}
     strategy:
@@ -29,6 +58,7 @@ jobs:
       - run: pnpm build
       - run: pnpm exec vitest run packages/adapter-vercel tests/acceptance
   acceptance:
+    needs: pack
     name: acceptance (${{ matrix.os }}, ${{ matrix.arch }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
@@ -83,8 +113,14 @@ jobs:
       - run: pnpm test:coverage
         env:
           CAUSIGN_PYTHON: ${{ steps.python.outputs.python-path }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-archives
+          path: ${{ runner.temp }}/release-archives
       - run: pnpm test:packed
         env:
+          CAUSIGN_ARCHIVES: ${{ runner.temp }}/release-archives
+          CAUSIGN_MANIFEST_SHA256: ${{ needs.pack.outputs.manifest-sha256 }}
           CAUSIGN_PYTHON: ${{ steps.python.outputs.python-path }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()

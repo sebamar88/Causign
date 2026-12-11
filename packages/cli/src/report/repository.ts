@@ -168,8 +168,11 @@ export async function createReportRepository(
       };
       try {
         const value = await load(id);
-        for (const result of value.suite.results)
+        for (const result of value.suite.results) {
           summary.counts[result.status]++;
+          if (result.metadata?.["causign.modelResponses"] === "replayed")
+            summary.replayed = true;
+        }
         summary.exitCode = value.suite.exitCode;
         summary.interrupted = value.suite.interrupted;
       } catch (error) {

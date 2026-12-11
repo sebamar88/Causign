@@ -26,6 +26,9 @@ Order is by what can make a `PASS` or a release wrong, then by user value and co
 
 Behavior changes to name in release notes: a run that passed while its agent kept calling tools now ends `ERROR`; **breaking:** `AgentContext` gains a required `requestToolApproval` method, so hand-written implementations of that interface, such as test doubles, no longer compile; an agent gets one grace period (1 s) instead of two to exit after its run; `console.log` stays redirected after `serveAgent` returns, so use matching SDK and CLI versions; `times: { min: 0 }` and replayed plans without assertions are now `ERROR`.
 
+2026-12-10: steps for 0.3.0 are implemented on `release/v0.3.0`, unreleased.
+Current state per finding is in the [release report](RELEASE_REPORT.md).
+
 ## Step 0: owner actions, no code
 
 Re-run the failed macOS job on `665ff19`; set npm packages to disallow tokens; decide on the `0.1.x` advisory and deprecations; tag `v0.2.0` (`495e932`) and `v0.2.1` (`665ff19`).

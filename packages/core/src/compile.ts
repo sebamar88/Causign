@@ -4,6 +4,7 @@ import {
   validatePlan,
   negotiate,
   causignVersion,
+  canonicalJson,
   type AssertionDefinition,
   type CausignConfig,
   type AdapterReady,
@@ -12,7 +13,6 @@ import {
   type EvaluatorConfiguration,
   type RunPlan,
   type NegotiationResult,
-  type JsonValue,
 } from "@causign/protocol";
 import { resolveConfiguration } from "./config.js";
 import {
@@ -21,6 +21,9 @@ import {
   redactEvaluators,
   redactInspected,
   environmentSecrets,
+  ruleSecrets,
+  learnSecrets,
+  longestFirst,
 } from "./redact.js";
 import { defaultTransportLimits } from "./transport/process.js";
 export interface PreparedScenario {
@@ -64,14 +67,6 @@ function freeze<T>(value: T): T {
   }
   return value;
 }
-function canonical(value: JsonValue): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  return `{${Object.keys(value)
-    .sort()
-    .map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`)
-    .join(",")}}`;
-}
 /** The schema cannot express these, and either one yields an assertion that
  * cannot fail. Applied to scenarios and to plans that arrive ready-made. */
 export function checkBounds(assertion: AssertionDefinition): void {
@@ -113,7 +108,7 @@ export function prepareScenario(
   const rules = new Set<string>();
   for (const rule of definition.approvalDecisions ?? []) {
     const key = Object.hasOwn(rule, "input")
-      ? `input:${canonical(rule.input!)}`
+      ? `input:${canonicalJson(rule.input!)}`
       : "default";
     if (rules.has(key)) throw new Error("Conflicting duplicate approval rules");
     rules.add(key);
@@ -140,6 +135,10 @@ export function prepareScenario(
     ];
   }
   if (definition.mocks.length) requirements.add("intercept.tools");
+  if (definition.expectedProviderFailures) {
+    requirements.add("observe.modelCalls");
+    requirements.add("control.providerFailures");
+  }
   // Declaring mocks states that tools must not run unsupervised, so a mistyped
   // or missing mock blocks the call. Mock-free scenarios keep running real tools
   // unless they opt in.
@@ -206,6 +205,13 @@ export function negotiateScenario(
       requirements: [...prepared.requirements],
       interceptions: structuredClone(prepared.definition.mocks),
       unmockedTools: prepared.definition.unmockedTools,
+      ...(prepared.definition.expectedProviderFailures
+        ? {
+            expectedProviderFailures: [
+              ...prepared.definition.expectedProviderFailures,
+            ],
+          }
+        : {}),
       approvalDecisions: structuredClone(
         prepared.definition.approvalDecisions ?? [],
       ),
@@ -229,7 +235,11 @@ export function inspectScenario(
   config: CausignConfig,
 ): Inspection {
   const prepared = prepareScenario(def, config);
-  const secrets = environmentSecrets(prepared.agent.env);
+  const secrets = longestFirst([
+    ...environmentSecrets(prepared.agent.env),
+    ...ruleSecrets(config.redaction, prepared.agent.env),
+  ]);
+  learnSecrets(secrets, prepared, config.redaction);
   // Inspection is printed. Configured environment values must not appear in it.
   const evaluators = redactEvaluators(prepared.evaluators, secrets);
   return {

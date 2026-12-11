@@ -5,8 +5,9 @@ import {
   type Trace,
   type ProtocolMessage,
   type Diagnostic,
+  type RedactionRules,
 } from "@causign/protocol";
-import { redactText, redactRaw } from "./redact.js";
+import { redactText, redactRaw, learnSecrets } from "./redact.js";
 export class TraceCollector {
   readonly trace: Trace;
   private bytes = 0;
@@ -20,7 +21,8 @@ export class TraceCollector {
     runId: string,
     private limit: number,
     private messageLimit: number,
-    private secrets: readonly string[] = [],
+    private secrets: string[] = [],
+    private rules?: RedactionRules,
   ) {
     this.trace = {
       schemaVersion: "1",
@@ -50,6 +52,7 @@ export class TraceCollector {
         throw new Error("Local trace reserve exceeded");
       this.localBytes += size;
     } else this.bytes += size;
+    learnSecrets(this.secrets, message.payload, this.rules);
     this.trace.events.push({
       receiveSequence: ++this.sequence,
       message: structuredClone(message),
@@ -58,6 +61,15 @@ export class TraceCollector {
   }
   diagnostic(diagnostic: Diagnostic) {
     if (this.trace.diagnostics.length >= 3) return;
+    if (diagnostic.rawFrame !== undefined) {
+      let line: unknown = diagnostic.rawFrame;
+      try {
+        line = JSON.parse(diagnostic.rawFrame);
+      } catch {
+        // Only the prefix rules apply to a line that is not JSON.
+      }
+      learnSecrets(this.secrets, line, this.rules);
+    }
     // Redact before shortening, or a cut secret would no longer be recognized.
     const clean = (value: string) =>
       redactText(value, this.secrets, diagnostic.truncated);

@@ -9,6 +9,7 @@ import {
 import { observeModel, type VercelModel } from "./events.js";
 import { validateTools, wrapTools } from "./tools.js";
 import { createRequestLedger } from "./requests.js";
+import { closeProviders, instrumented, watchModelCalls } from "./guard.js";
 
 export interface VercelAgentRun {
   input: JsonValue;
@@ -47,15 +48,23 @@ export function createVercelHandler(
       started: () => ledger.settle(),
       part: (part) => ledger.add(part),
       finished: (reason) => ledger.finished(reason),
+      instrumented,
     });
+    /** The scenario tests how the agent behaves under this failure. */
+    const expected = (error: unknown) =>
+      context.expectedProviderFailures?.includes(providerFailure(error).code);
+    if (context.models) watchModelCalls(context);
+    const replaying = context.models?.mode === "replay";
+    if (replaying) closeProviders(options.model, context);
+    const wrapped = wrapTools(tools, context, (id, name) =>
+      ledger.executed(id, name),
+    );
     let output: unknown;
     try {
       output = await run({
         input,
         model: observed.model,
-        tools: wrapTools(tools, context, (id, name) =>
-          ledger.executed(id, name),
-        ),
+        tools: wrapped,
         signal: context.signal,
         context,
         onStepEnd: (step) =>
@@ -67,7 +76,8 @@ export function createVercelHandler(
       });
     } catch (error) {
       const failure = observed.failure();
-      if (failure && !context.signal.aborted)
+      // A declared failure that escapes is the agent not handling it.
+      if (failure && !context.signal.aborted && !expected(failure.error))
         throw providerFailure(failure.error);
       throw error;
     } finally {
@@ -77,7 +87,8 @@ export function createVercelHandler(
     context.signal.throwIfAborted();
     // An application that swallows an outage still could not be judged.
     const failure = observed.failure();
-    if (failure) throw providerFailure(failure.error);
+    if (failure && !expected(failure.error))
+      throw providerFailure(failure.error);
     if (observed.openStreams())
       context.unobservable(
         "The agent returned before a model stream ended; consume streams before returning",
@@ -85,6 +96,10 @@ export function createVercelHandler(
     if (!observed.calls())
       context.unobservable(
         "The agent never called the instrumented model, so its behavior was not observed",
+      );
+    if (observed.unusedResponses())
+      context.unobservable(
+        `Model replay: ${observed.unusedResponses()} recorded model responses were not used`,
       );
     observed.reportUsage();
     return output as JsonValue;

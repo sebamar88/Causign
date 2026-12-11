@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { runSuite, type RunOptions, type SuiteResult } from "@causign/core";
+import {
+  runSuite,
+  redactArtifacts,
+  type SuiteOptions,
+  type SuiteResult,
+} from "@causign/core";
 import type { ScenarioDefinition, CausignConfig } from "@causign/protocol";
 import {
   artifactPaths,
@@ -12,7 +17,7 @@ export async function runDefinitions(
   definitions: ScenarioDefinition[],
   config: CausignConfig,
   outputDirectory: string,
-  options: RunOptions = {},
+  options: SuiteOptions = {},
 ): Promise<{
   suite: SuiteResult;
   paths: ArtifactPaths;
@@ -20,8 +25,13 @@ export async function runDefinitions(
   artifactsWritten: boolean;
 }> {
   const captured: CapturedArtifacts = { plans: new Map(), traces: new Map() };
+  const learned = new Set<string>();
   const suite = await runSuite(definitions, config, {
     ...options,
+    onSecrets: (secrets) => {
+      for (const secret of secrets) learned.add(secret);
+      options.onSecrets?.(secrets);
+    },
     onPlan: async (plan) => {
       captured.plans.set(plan.id, structuredClone(plan));
       await options.onPlan?.(structuredClone(plan));
@@ -31,6 +41,7 @@ export async function runDefinitions(
       await options.onTrace?.(structuredClone(trace));
     },
   });
+  redactArtifacts(captured.plans, captured.traces, learned);
   const directory = resolve(
     outputDirectory,
     `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID()}`,
