@@ -1,7 +1,8 @@
 # Causign 0.3.0 (draft, not released)
 
-The packages still say `0.2.2`. Merging into `main` publishes every version npm
-does not have, so the version bump is a separate, authorized step.
+The packages still say `0.2.2`. Merging into `main` publishes nothing; the
+version bump and the [publication](npm-publishing.md) are separate, authorized
+steps.
 
 ## New
 

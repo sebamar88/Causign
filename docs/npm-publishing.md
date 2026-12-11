@@ -1,12 +1,51 @@
 # npm publishing
 
-The `Publish npm packages` Action runs on every push to `main`. It publishes only package versions npm does not have yet, so a merge without a version change publishes nothing. No approval is asked: merging is the approval, and a published version cannot be taken back or reused.
+Merging never publishes. The owner dispatches the `Publish npm packages` workflow from `main` (Actions > Publish npm packages > Run workflow):
 
-That makes access to `main` the control:
+| Input      | Meaning                                                                  |
+| ---------- | ------------------------------------------------------------------------ |
+| `commit`   | Full SHA of the `main` commit you reviewed; it must be the head          |
+| `version`  | Version to publish; every package manifest must already say it           |
+| `dry_run`  | Default on: pack, test and print the plan, publish nothing               |
+| `historic` | Allow a version older than the current dist-tag, published as `backport` |
 
-- `main` is protected: changes arrive by pull request, with the acceptance checks passing, without force pushes, and administrators are not exempt.
-- Only the owner has write access to the repository. Anyone or anything added with write access can publish.
-- The publishing job uses the `prd` environment, restricted to `main`. GitHub creates a missing environment without any restriction, so check it if it is ever recreated.
+Run it with `dry_run` on first, read the `plan` job, then run it again with `dry_run` off.
+
+## Stages
+
+1. `authorize` checks the branch, commit and version.
+2. `acceptance` runs the whole [CI workflow](ci.md). Its `pack` job builds and packs the eight archives once and writes `manifest.json` (commit, names, versions, SHA-256). Every acceptance runner installs and tests those files.
+3. `plan` downloads them, verifies them and prints what would be published under which tag.
+4. `publish` verifies them again and publishes those exact files. It installs and builds nothing.
+
+A missing, altered or unexpected file stops the release, as does any failed or cancelled job. Runs are serialized (`concurrency: npm-publish`).
+
+## Versions and dist-tags
+
+| Case                                                    | Result                                   |
+| ------------------------------------------------------- | ---------------------------------------- |
+| Stable version, newer than `latest`                     | `latest`                                 |
+| Prerelease, newer than `next` and `latest`              | `next`; `latest` is never touched        |
+| Older than the tag it would take                        | Refused                                  |
+| The same, with `historic`                               | `backport`; `latest` and `next` stay put |
+| Version already on npm with identical content           | Skipped                                  |
+| Version already on npm with other content               | Refused: release a new version           |
+| Registry answers anything but success or 404            | Refused: it is not read as "absent"      |
+| Build metadata (`1.0.0+x`) or a version npm would alter | Refused                                  |
+
+Order follows SemVer. The whole plan is computed before the first upload, so one refusal publishes nothing.
+
+If publication stops halfway, run the failed jobs again, or dispatch the same commit again: published packages are skipped and the rest are published. This relies on `pnpm pack` producing the same bytes for the same commit and tool versions; if it did not, the content check would refuse, never overwrite.
+
+`node scripts/publish-packages.mjs --pack <dir>` followed by `--plan <dir>` shows the plan locally without publishing.
+
+## Settings the owner must make
+
+The workflow cannot set these:
+
+- Environment `prd`: add yourself under **Required reviewers**. Today it only restricts the branch, so nothing asks for approval before the `publish` job.
+- Keep `main` protected, with the acceptance checks required and no force pushes.
+- Check the trusted publisher of each package (below).
 
 ## Trusted publishing
 
@@ -25,17 +64,3 @@ Fields are case sensitive and npm does not check them when saved; a mismatch app
 Once a publication has worked, set each package's Publishing access to require two-factor authentication and disallow tokens, delete any `NPM_TOKEN` secret and revoke the npm tokens.
 
 Each `package.json` must name this repository in `repository`. The pinned Node 24.21.0 ships npm 11.19.0; trusted publishing needs 11.5.1 or later.
-
-## Releasing
-
-Give all eight packages the same new version, including the version strings adapters announce (a test checks this). Merge into `main`. The workflow runs three stages, each only if the one before succeeded:
-
-1. `acceptance` runs the whole [CI workflow](ci.md) on the commit being published. A failed or cancelled job, including a runner that never starts, stops the release.
-2. `pack` checks which versions are pending, then installs, builds and packs the eight archives, without publishing rights.
-3. `publish` is skipped when nothing is pending. Otherwise it installs and builds nothing, and publishes those archives.
-
-The publisher compares every public package's exact version with the npm registry. Existing versions are skipped; missing versions are published with npm in workspace dependency order, from archives packed with pnpm, which keeps pnpm's workspace dependency replacement. A registry error stops the job. If a package fails to publish, earlier ones remain available; fix the cause and run the workflow again, by merging a fix or from Actions > Publish npm packages > Run workflow on `main`. The workflow never deletes versions.
-
-Use `node scripts/publish-packages.mjs --dry-run` to list pending packages without publishing.
-
-The packed acceptance in CI builds its own archives from the same commit; the published ones are packed again in `pack`.

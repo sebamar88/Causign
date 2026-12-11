@@ -76,8 +76,8 @@ tests.
 | C-4              | P2       | `SIGTERM`/`SIGHUP` left agents running                          | fixed; `SIGKILL` of the runner cannot be handled |
 | C-5              | P3       | A reused process id could be signalled                          | accepted: found by reading, not reproduced       |
 | C-6              | P3       | A secret learned late is still part of an earlier digest        | documented                                       |
-| C-7              | P2       | Publishing a lower stable version moves `latest` back           | **open**: publication policy                     |
-| C-8              | P2       | Published archives are rebuilt, not the tested ones             | **open**: publication policy, predates 0.3.0     |
+| C-7              | P2       | Publishing a lower stable version moves `latest` back           | fixed                                            |
+| C-8              | P2       | Published archives are rebuilt, not the tested ones             | fixed                                            |
 | D-1, D-2, D-4..8 | P2, P3   | Viewer labels replays, CLI messages, types and documentation    | fixed                                            |
 
 ### Re-review of the replay fixes
@@ -137,19 +137,18 @@ changes are in the [release notes](../../release-0.3.0.md).
 
 ## Release governance
 
-- A draft pull request publishes nothing: publishing runs only on a push to
-  `main` or a manual run, and CI has read-only permissions.
-- Merging `main` publishes every version npm lacks, after acceptance passes. With
-  all packages at `0.2.2` a merge publishes nothing.
-- A prerelease goes to the `next` tag.
-
-Proposals, **not applied** because they change publication policy:
-
-1. Publish only from a tag or a manual run, so that merging and releasing are
-   separate, authorized steps.
-2. Require a reviewer on the `prd` environment, if it does not already.
-3. Move `latest` only forward (C-7).
-4. Publish the archives that acceptance tested (C-8).
+- Merging publishes nothing. Publication is a manual dispatch from `main` naming
+  the commit and version, with a dry run by default
+  ([publishing](../../npm-publishing.md)).
+- C-7 resolved: SemVer-ordered tags that never move back; a published version is
+  skipped only when its content is identical.
+- C-8 resolved: one `pack` job; every acceptance runner and the publish job use
+  those archives, verified against a SHA-256 manifest.
+- Evidence: `scripts/publish-packages.test.mjs`,
+  `scripts/publish-workflow.test.mjs`, local dry runs against the public registry
+  (read only) and packed acceptance over the packed archives. The publish
+  workflow itself has not run on GitHub: it can only be dispatched from `main`.
+- Open, for the owner: add a required reviewer to the `prd` environment.
 
 ## Remaining limitations
 
@@ -165,12 +164,12 @@ Proposals, **not applied** because they change publication policy:
 
 ## Decisions
 
-| Decision             | Verdict   | Why                                                                         |
-| -------------------- | --------- | --------------------------------------------------------------------------- |
-| Merge                | **NO-GO** | needs the owner's review and a green CI on the final commit                 |
-| Release `0.3.0-rc.1` | **NO-GO** | needs the merge, an authorized version change and a decision on C-7 and C-8 |
-| Public `0.3.0`       | **NO-GO** | no hosted provider validation; no feedback from a release candidate         |
-| Production readiness | **NO-GO** | developer preview: not a sandbox, redaction is best effort                  |
+| Decision             | Verdict   | Why                                                                 |
+| -------------------- | --------- | ------------------------------------------------------------------- |
+| Merge                | **NO-GO** | needs the owner's review and a green CI on the final commit         |
+| Release `0.3.0-rc.1` | **NO-GO** | needs the merge and an authorized version change                    |
+| Public `0.3.0`       | **NO-GO** | no hosted provider validation; no feedback from a release candidate |
+| Production readiness | **NO-GO** | developer preview: not a sandbox, redaction is best effort          |
 
 ## Roadmap to 0.4.0
 

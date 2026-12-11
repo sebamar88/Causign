@@ -11,6 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative, isAbsolute, sep } from "node:path";
 import {
+  headCommit,
+  pack,
+  verifyArchives,
+  workspacePackages,
+} from "./publish-packages.mjs";
+import {
   command,
   root,
   runBuiltAcceptanceSuite,
@@ -46,13 +52,22 @@ const packageNames = [
   "adapter-claude-code",
   "adapter-codex",
 ];
-for (const name of packageNames)
-  await pm(
-    ["pack", "--pack-destination", consumer],
-    join(root, "packages", name),
-  );
-const archives = (await readdir(consumer)).filter((f) => f.endsWith(".tgz"));
+// CI hands over the archives its pack job built; a local run packs its own.
+const packages = await workspacePackages(root);
+let source = process.env.CAUSIGN_ARCHIVES;
+if (source)
+  await verifyArchives(source, packages, {
+    commit: headCommit(process.env),
+    manifestSha256: process.env.CAUSIGN_MANIFEST_SHA256,
+  });
+else {
+  source = await mkdtemp(join(tmpdir(), "causign archives "));
+  await pack(source, packages, headCommit(process.env));
+}
+const archives = (await readdir(source)).filter((f) => f.endsWith(".tgz"));
 assert.equal(archives.length, packageNames.length);
+for (const archive of archives)
+  await cp(join(source, archive), join(consumer, archive));
 const packed = {};
 for (const name of packageNames) {
   const manifest = JSON.parse(
