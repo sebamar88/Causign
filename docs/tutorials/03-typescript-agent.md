@@ -10,7 +10,7 @@ Node.js 22.18 or newer, which runs TypeScript files directly. On older Node, com
 
 ## Install
 
-`npm install --save-dev @causign/cli@0.2.2 @causign/sdk@0.2.2` ([details](01-install.md)).
+`npm install --save-dev @causign/cli@0.3.0 @causign/sdk@0.3.0` ([details](01-install.md)).
 
 ## Project structure
 

@@ -1,8 +1,6 @@
-# Causign 0.3.0 (draft, not released)
+# Causign 0.3.0
 
-The packages say `0.3.0`, but npm still has `0.2.2`. Merging into `main`
-publishes nothing; the [publication](npm-publishing.md) is a separate,
-authorized step.
+Published on npm. See the [GitHub release](https://github.com/sebamar88/Causign/releases/tag/v0.3.0) and [installation guide](tutorials/01-install.md#install-the-published-release).
 
 ## New
 

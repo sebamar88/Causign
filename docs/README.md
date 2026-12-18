@@ -36,6 +36,6 @@
 
 ## Releases
 
-[0.3.0 (draft)](release-0.3.0.md) · [0.2.2](release-0.2.2.md) · [0.2.1](release-0.2.1.md) · [0.2.0](release-0.2.0.md) · [0.1.1](release-0.1.1.md) · [Migrating from the MVP](migration-to-causign.md)
+[0.3.0](release-0.3.0.md) · [0.2.2](release-0.2.2.md) · [0.2.1](release-0.2.1.md) · [0.2.0](release-0.2.0.md) · [0.1.1](release-0.1.1.md) · [Migrating from the MVP](migration-to-causign.md)
 
 Plans and audits under `designs/`, `audit/` and `superpowers/` are history, not instructions.

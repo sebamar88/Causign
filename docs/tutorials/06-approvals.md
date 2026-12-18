@@ -138,7 +138,7 @@ cd examples/support
 node ../../packages/cli/dist/bin.js run refunds.causign.ts
 ```
 
-This example needs 0.3.0, which is not on npm yet; `0.2.2` cannot run it.
+This example requires 0.3.0 or newer; `0.2.2` cannot run it.
 
 ## Expected output
 

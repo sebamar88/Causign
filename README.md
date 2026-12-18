@@ -11,7 +11,7 @@
 
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="docs/README.md">Documentation</a> · <a href="examples/README.md">Examples</a> · <a href="docs/reference/README.md">API reference</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-> **Developer preview.** npm has **0.2.2**. These pages also describe **0.3.0, not yet published**; what needs it is marked _(0.3.0)_.
+> **Developer preview.** [Causign 0.3.0](docs/release-0.3.0.md) is available on npm.
 
 ## A right answer is not right behaviour
 
@@ -54,22 +54,20 @@ Node.js 22 or newer. No credentials, no model calls.
 ```sh
 mkdir agent-tests && cd agent-tests
 npm init -y && npm pkg set type=module
-npm install --save-dev @causign/cli@0.2.2 @causign/sdk@0.2.2
+npm install --save-dev @causign/cli@0.3.0 @causign/sdk@0.3.0
 npx causign init      # config, one scenario, one agent
 npx causign inspect   # validate without running
 npx causign run
 npx causign report    # open the results in your browser
 ```
 
-With pnpm: `pnpm add -D @causign/cli@0.2.2 @causign/sdk@0.2.2`, then `pnpm exec causign …`.
+With pnpm: `pnpm add -D @causign/cli@0.3.0 @causign/sdk@0.3.0`, then `pnpm exec causign …`.
 
 ```text
 PASS sample-greeting
   PASS greeting: expected output.equal {"value":{"greeting":"Hello from Causign"}}; …
 Exit code: 0
 ```
-
-To try 0.3.0, [build this repository](docs/tutorials/01-install.md#build-this-version).
 
 ## What you can test
 
@@ -110,7 +108,7 @@ The scenario answers with `approvalDecisions: [{ decision: "grant" }]` or `"reje
 An existing Vercel AI SDK application, put under test without changing it. [Full tutorial](docs/tutorials/04-vercel-agent.md).
 
 ```sh
-npm install --save-dev @causign/cli@0.2.2 @causign/sdk@0.2.2 @causign/adapter-vercel@0.2.2 ai@7.0.127
+npm install --save-dev @causign/cli@0.3.0 @causign/sdk@0.3.0 @causign/adapter-vercel@0.3.0 ai@7.0.127
 ```
 
 **1. Your application**, `my-app.mjs`. It uses a mock model so that it runs without a key.

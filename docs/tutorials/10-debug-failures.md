@@ -10,7 +10,7 @@ Node.js 22 or newer. This tutorial needs 0.3.0.
 
 ## Install
 
-[Build this version](01-install.md#build-this-version).
+Create a new directory and [install Causign 0.3.0](01-install.md#install-the-published-release). No credentials or model calls are needed.
 
 ## Project structure
 
@@ -56,13 +56,14 @@ The agent and configuration are those of [Verify approval workflows](06-approval
 
 ## Run
 
-From a Causign checkout that has been [built](01-install.md#build-this-version):
+Copy the three files listed above from the [0.3.0 support example](https://github.com/sebamar88/Causign/tree/v0.3.0/examples/support) into the directory where you installed Causign. Run these commands there:
 
 ```sh
-cd examples/support
-node ../../packages/cli/dist/bin.js run violations.causign.ts --verbose
-node ../../packages/cli/dist/bin.js report
+npx causign run violations.causign.ts --verbose
+npx causign report
 ```
+
+The run exits with code 1 by design. Run the report command separately to inspect the failures.
 
 ## Expected output
 

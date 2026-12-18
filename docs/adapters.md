@@ -36,7 +36,7 @@ observation require explicit opt-in and truthful instrumentation. Consult SDK
 ### Approval for one tool call
 
 Not in 0.2.2: `requestToolApproval` and the `approval` option of `callTool` first
-ship in 0.3.0, which is not released yet.
+ship in 0.3.0.
 
 To let a scenario assert
 [`toHaveBeenApprovedBeforeExecution()`](scenarios.md#approval-bound-to-a-tool-call),

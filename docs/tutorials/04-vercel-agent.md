@@ -10,7 +10,7 @@ Node.js 22 or newer. `ai` version `>=7.0.100 <7.1.0`.
 
 ## Install
 
-`npm install --save-dev @causign/cli@0.2.2 @causign/sdk@0.2.2 @causign/adapter-vercel@0.2.2 ai@7.0.127`
+`npm install --save-dev @causign/cli@0.3.0 @causign/sdk@0.3.0 @causign/adapter-vercel@0.3.0 ai@7.0.127`
 
 ## Project structure
 
@@ -159,8 +159,7 @@ cd examples/vercel-existing
 node ../../packages/cli/dist/bin.js run
 ```
 
-The published `0.2.2` also runs this example. Copy the folder into a project that has it
-[installed](01-install.md#install-the-published-release) and use `npx causign run`.
+To use the published packages instead, copy the files in `examples/vercel-existing` into the project where you ran the Install command above. Run `npx causign run` there.
 
 ## Expected output
 

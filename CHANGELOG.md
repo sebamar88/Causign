@@ -2,7 +2,7 @@
 
 All `@causign/*` packages share one version. Detailed notes are linked.
 
-## 0.3.0 (not released)
+## 0.3.0 (2026-12-11)
 
 Approval binding, model record and replay, expected provider failures, redaction rules, environment inheritance, run fingerprints, and breaking changes to exit codes and verdicts. [Notes and migration](docs/release-0.3.0.md).
 

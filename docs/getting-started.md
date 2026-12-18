@@ -5,20 +5,20 @@
 In a new directory, no project installation is needed for the starter:
 
 ```sh
-npx --yes @causign/cli@0.2.2 init
-npx --yes @causign/cli@0.2.2 inspect
-npx --yes @causign/cli@0.2.2 run
+npx --yes @causign/cli@0.3.0 init
+npx --yes @causign/cli@0.3.0 inspect
+npx --yes @causign/cli@0.3.0 run
 ```
 
 Equivalent pnpm commands:
 
 ```sh
-pnpm dlx @causign/cli@0.2.2 init
-pnpm dlx @causign/cli@0.2.2 inspect
-pnpm dlx @causign/cli@0.2.2 run
+pnpm dlx @causign/cli@0.3.0 init
+pnpm dlx @causign/cli@0.3.0 inspect
+pnpm dlx @causign/cli@0.3.0 run
 ```
 
-Or use `pnpx @causign/cli@0.2.2 init`, replacing `init`
+Or use `pnpx @causign/cli@0.3.0 init`, replacing `init`
 with `inspect` or `run` as needed. Pinning the version makes the intended CLI
 release explicit. Downloads are cached by the executor; these commands do not
 add the CLI to project dependencies. pnpm may update its release-age exceptions
@@ -37,7 +37,7 @@ Use Node 22+ and a new project directory:
 
 ```sh
 pnpm init
-pnpm add -D @causign/cli@0.2.2 @causign/sdk@0.2.2
+pnpm add -D @causign/cli@0.3.0 @causign/sdk@0.3.0
 pnpm exec causign init
 pnpm exec causign inspect
 pnpm exec causign run

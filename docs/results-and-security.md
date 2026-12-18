@@ -22,7 +22,7 @@ choose artifact visibility and retention appropriate to your project.
 
 ### Identity of a run
 
-From 0.3.0, not yet released, plans and results also record in `metadata`:
+From 0.3.0, plans and results also record in `metadata`:
 
 | Key                     | Meaning                                                     |
 | ----------------------- | ----------------------------------------------------------- |
@@ -77,7 +77,7 @@ Assertions use PASS, FAIL, ERROR and NOT_EVALUATED. Suite severity is ERROR (2) 
 INCOMPATIBLE (3) > FAIL (1) > PASS/SKIP (0). Explicit user interruption returns
 130; empty suites are ERROR.
 
-From 0.3.0, not yet released, a suite in which **every** scenario is skipped exits
+From 0.3.0, a suite in which **every** scenario is skipped exits
 2 with the diagnostic `all-skipped`: nothing was verified. Pass
 `--allow-all-skipped`, or `allowAllSkipped: true` to `runSuite`, when that is
 intended.
@@ -204,7 +204,7 @@ Every failed model call stays in the trace. What it does to the verdict:
 | Declared, but a call failed with another code, or none did | `ERROR`                              |
 
 So an agent that catches a failure and answers without calling the model again
-is `ERROR`. From 0.3.0, not yet released, a scenario can declare that the failure
+is `ERROR`. From 0.3.0, a scenario can declare that the failure
 is what it tests:
 
 ```ts
@@ -230,7 +230,7 @@ agentTest("answers from cache during an outage", {
 
 ## Model record and replay
 
-From 0.3.0, not yet released, for agents built with `@causign/adapter-vercel`:
+From 0.3.0, for agents built with `@causign/adapter-vercel`:
 
 ```sh
 causign run --record-model recordings/support.json   # live calls, saved
@@ -294,7 +294,7 @@ Limits:
 
 ## Redaction rules
 
-From 0.3.0, not yet released, `redaction` in the configuration declares what
+From 0.3.0, `redaction` in the configuration declares what
 else to keep out of saved evidence:
 
 <!-- ts-declare: agents -->
@@ -339,8 +339,7 @@ guessable value can be tested against that digest. Declare such values in
 
 ## Inherited environment
 
-By default an agent receives the whole environment of the runner. From 0.3.0,
-not yet released, `agents.<name>.inheritEnv` restricts it:
+By default an agent receives the whole environment of the runner. From 0.3.0, `agents.<name>.inheritEnv` restricts it:
 
 ```ts
 agents: {
@@ -378,7 +377,7 @@ Causign trusts the adapter. It sees what is routed through it:
 
 - Calls made around `callTool` or the instrumented tools are invisible.
 - A faulty or hostile adapter can report anything, including a clean run.
-- From 0.3.0, not yet released, a tool or approval asked for through the SDK
+- From 0.3.0, a tool or approval asked for through the SDK
   after a run completed gives `ERROR` (`late-request`). In 0.2.2 it leaves no
   evidence (EC-18).
 - Work that is still invisible: direct side effects in background code, and work

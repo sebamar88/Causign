@@ -1,6 +1,6 @@
 # Reference
 
-Facts about the public contracts. Items marked **0.3.0** are in this repository and not yet on npm.
+Facts about the public contracts. Items marked **0.3.0** require that version or newer.
 
 | Page                              | Contains                                                            |
 | --------------------------------- | ------------------------------------------------------------------- |

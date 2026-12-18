@@ -104,7 +104,7 @@ fail and is rejected.
 ### Approval bound to a tool call
 
 Not in 0.2.2: `toHaveBeenApprovedBeforeExecution()` and
-`context.requestToolApproval` first ship in 0.3.0, which is not released yet.
+`context.requestToolApproval` first ship in 0.3.0.
 
 `expect.approval()` matchers are not tied to a particular tool or argument:
 "approval was granted" does not prove that this refund was the thing approved.

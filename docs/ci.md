@@ -54,8 +54,11 @@ The [actual workflow](../.github/workflows/ci.yml) covers:
 | `macos-15`         | ARM64        | 24.21.0     |
 | `ubuntu-24.04-arm` | ARM64        | 24.21.0     |
 
-It runs on pull requests and on `main`. The [publish workflow](npm-publishing.md),
-started by hand, calls it and publishes only if every job succeeds.
+It runs on pull requests and on `main`. Pull requests limited to documentation
+(Markdown and the listed documentation images) check changed Markdown formatting
+without building packages or running the test matrices. Mixed changes and
+pushes to `main` still run full acceptance. The [publish workflow](npm-publishing.md),
+started by hand, always calls full acceptance and publishes only if it succeeds.
 
 A separate job runs the Vercel adapter and acceptance tests against the floor
 and the newest release of the supported `ai` range.

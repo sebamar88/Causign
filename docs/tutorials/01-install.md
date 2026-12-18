@@ -10,28 +10,28 @@ Node.js 22 or newer. Building from source also needs pnpm 11.25.0.
 
 ## Install the published release
 
-The latest release on npm is **0.2.2**.
+Causign **0.3.0** is available on npm.
 
 ```sh
 npm init -y
 npm pkg set type=module
-npm install --save-dev @causign/cli@0.2.2 @causign/sdk@0.2.2
-npx causign --help
+npm install --save-dev @causign/cli@0.3.0 @causign/sdk@0.3.0
+npx causign --version
 ```
 
 With pnpm:
 
 ```sh
 pnpm init
-pnpm add -D @causign/cli@0.2.2 @causign/sdk@0.2.2
-pnpm exec causign --help
+pnpm add -D @causign/cli@0.3.0 @causign/sdk@0.3.0
+pnpm exec causign --version
 ```
 
-Add `@causign/adapter-vercel@0.2.2` and `ai` to test a Vercel AI SDK agent.
+Add `@causign/adapter-vercel@0.3.0` and `ai` to test a Vercel AI SDK agent.
 
 ## Build this version
 
-0.3.0 is **not published**. It adds approval binding, model record and replay and expected provider failures. It is on the `main` branch.
+Build from source to work on Causign itself or try changes that are not on npm.
 
 ```sh
 git clone https://github.com/sebamar88/Causign.git causign
@@ -45,7 +45,7 @@ To use that build in another project, pack the packages and install the archives
 
 ## Expected output
 
-`causign --help` or any unknown option prints the usage line. `--version` exists from 0.3.0 and prints the package version.
+The commands above print `0.3.0`. Use `causign --help` to see the available commands.
 
 ## Common errors
 
