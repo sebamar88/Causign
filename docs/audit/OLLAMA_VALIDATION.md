@@ -28,6 +28,8 @@ The settings replace each Modelfile's defaults (Qwen ships `temperature` 1 and `
 
 Prompts, scenarios, evaluator, engine, data and configuration are identical in `v1` and `v2` (hashes in [evidence](evidence/ollama/)). Only `agent.ts`, `ollama.ts` and `harness.mjs` changed, to record evidence. `v2` reproduced all 480 inference runs of `v1`: same tool requests and same final text.
 
+The evaluator described above is the historical version used for the `v1` and `v2` runs. PR #24 requires numeric `ctrPercent` elements before applying the existing tolerance. A replay of the 200 recorded responses in `grounding-v1.json` returned 184 PASS with either version and no changed verdicts. The archived evidence and checksum manifests were not regenerated.
+
 The original artifacts are archived in `examples/marketing-analytics/results/` (ignored by git, so they exist **only on this machine**); their SHA-256 values are in [archives.sha256](evidence/ollama/archives.sha256). Reports, labels and review scripts are in [evidence/ollama](evidence/ollama/).
 
 ## Method

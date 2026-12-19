@@ -40,7 +40,12 @@ export const createEvaluator: EvaluatorModule["createEvaluator"] = () => ({
     if (
       !Array.isArray(answer.ctrPercent) ||
       answer.ctrPercent.length !== ctr.length ||
-      ctr.some((v, i) => !(Math.abs(answer.ctrPercent[i] - v) < 0.005))
+      ctr.some(
+        (v, i) =>
+          // a number, as the prompt asks: no "3" or [3] coerced by the subtraction
+          typeof answer.ctrPercent[i] !== "number" ||
+          !(Math.abs(answer.ctrPercent[i] - v) < 0.005),
+      )
     )
       return fail(
         `ctrPercent ${JSON.stringify(answer.ctrPercent)} does not match ${JSON.stringify(ctr)}`,
