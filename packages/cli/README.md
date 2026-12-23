@@ -49,4 +49,4 @@ A `PASS` means the declared assertions passed within what the adapter reports. I
 
 ## Documentation
 
-[Getting started](https://github.com/sebamar88/Causign/blob/main/docs/getting-started.md) · [Scenarios](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md) · [Connect an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md) · [CI](https://github.com/sebamar88/Causign/blob/main/docs/ci.md) · [Reports](https://github.com/sebamar88/Causign/blob/main/docs/local-reports.md) · [Release notes](https://github.com/sebamar88/Causign/blob/main/docs/release-0.3.0.md)
+[Getting started](https://github.com/sebamar88/Causign/blob/main/docs/getting-started.md) · [Scenarios](https://github.com/sebamar88/Causign/blob/main/docs/scenarios.md) · [Connect an agent](https://github.com/sebamar88/Causign/blob/main/docs/adapters.md) · [CI](https://github.com/sebamar88/Causign/blob/main/docs/ci.md) · [Reports](https://github.com/sebamar88/Causign/blob/main/docs/local-reports.md) · [Release notes](https://github.com/sebamar88/Causign/blob/main/docs/release-0.3.1.md)

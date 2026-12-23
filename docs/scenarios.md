@@ -91,7 +91,7 @@ expect.sequence(["lookup", { name: "refund", input: { amount: 20 } }]);
   requests only: two calls made in the same model turn pass, although the second
   could not use the result of the first.
 
-Not in 0.3.0: with `afterResult`, each step must be requested after the previous
+From 0.3.1, with `afterResult`, each step must be requested after the previous
 one returned successfully, from the real tool or a mock. A failed or rejected call
 does not count, and the last step only has to be requested. It also requires
 `observe.toolResults`.
