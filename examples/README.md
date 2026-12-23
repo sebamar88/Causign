@@ -13,6 +13,7 @@ Outside the repository, copy a folder into a project with the packages [installe
 | Folder                                     | Shows                                                   | Works with npm 0.2.2         |
 | ------------------------------------------ | ------------------------------------------------------- | ---------------------------- |
 | [typescript](typescript)                   | A TypeScript agent with one tool (Node 22.18 or newer)  | yes                          |
+| [python](python)                           | An adapter for a Python system, standard library only   | yes                          |
 | [vercel-existing](vercel-existing)         | An existing AI SDK application, unchanged               | yes                          |
 | [vercel](vercel)                           | The `createVercelAdapter` quickstart with a mocked tool | yes                          |
 | [support](support)                         | Refunds: approval granted, rejected, missing and reused | no                           |
