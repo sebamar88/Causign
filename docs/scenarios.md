@@ -87,7 +87,20 @@ expect.sequence(["lookup", { name: "refund", input: { amount: 20 } }]);
 - An invalid request stays in the record when a retry succeeds.
   `toHaveBeenCompleted({ input })` ignores it;
   `toOnlyHaveBeenRequestedWith` and `not.toHaveBeenBlocked()` do not.
-- `sequence` allows other requests in between.
+- `sequence` allows other requests in between. It compares the order of the
+  requests only: two calls made in the same model turn pass, although the second
+  could not use the result of the first.
+
+Not in 0.3.0: with `afterResult`, each step must be requested after the previous
+one returned successfully, from the real tool or a mock. A failed or rejected call
+does not count, and the last step only has to be requested. It also requires
+`observe.toolResults`.
+
+```ts
+expect.sequence(["lookup", "refund"], { afterResult: true });
+```
+
+This proves that the result was available, not that the agent used it.
 
 ### Unknown tool names
 

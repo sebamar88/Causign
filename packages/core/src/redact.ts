@@ -266,6 +266,7 @@ const assertionData = (
         parameters:
           assertion.type === "tool.sequence"
             ? {
+                ...assertion.parameters,
                 steps: assertion.parameters.steps.map((step) =>
                   fields(step, ["input"], secrets),
                 ),

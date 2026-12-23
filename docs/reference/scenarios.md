@@ -41,6 +41,8 @@ import { expect } from "@causign/sdk";
 | `expect.run().toHaveLatencyLessThan(ms)`                           | The run took less                                | none                                     |
 | `expect.run().toHaveCostLessThan(usd)`                             | The reported USD cost is less                    | `observe.cost`                           |
 
+`expect.sequence(steps, { afterResult: true })` (not in 0.3.0) also requires each step to be requested after the previous one returned successfully, and needs `observe.toolResults`.
+
 `m` is `{ input?, exact?, times?, undeclared? }`. `input` matches objects partially at any depth and arrays exactly; `exact: true` requires equality. `times` is a number or `{ min?, max? }`.
 
 `.not` negates every matcher except `toHaveBeenApprovedBeforeExecution` and `sequence`. A negative claim passes only on a complete trace; otherwise it is `NOT_EVALUATED`.

@@ -178,9 +178,14 @@ function tool(name: string, negated = false): ToolExpectation {
       ),
   };
 }
-/** Requests in this order; other requests may come in between. */
-const sequence = (steps: SequenceStep[]) =>
-  assertion(
+/** Requests in this order; other requests may come in between. With
+ * `afterResult`, each step is requested only after the previous one returned
+ * successfully, from the real tool or a mock. */
+const sequence = (
+  steps: SequenceStep[],
+  options: { afterResult?: boolean } = {},
+) => {
+  const result = assertion(
     "tool.sequence",
     {
       steps: steps.map((step) =>
@@ -191,9 +196,13 @@ const sequence = (steps: SequenceStep[]) =>
         AssertionDefinition,
         { type: "tool.sequence" }
       >["parameters"]["steps"],
+      ...(options.afterResult ? { afterResult: true as const } : {}),
     },
     false,
   );
+  if (options.afterResult) result.requirements.push("observe.toolResults");
+  return result;
+};
 function approval(negated = false): ApprovalExpectation {
   return {
     get not() {
