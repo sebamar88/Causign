@@ -2,9 +2,9 @@
 
 All `@causign/*` packages share one version. Detailed notes are linked.
 
-## Unreleased
+## 0.3.1 (not released)
 
-`expect.sequence(steps, { afterResult: true })` requires each step to be requested after the previous one returned successfully. Without the option nothing changes.
+`expect.sequence(steps, { afterResult: true })` requires each step to be requested after the previous one returned successfully. Without the option nothing changes. [Notes](docs/release-0.3.1.md).
 
 ## 0.3.0 (2026-12-11)
 

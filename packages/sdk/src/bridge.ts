@@ -734,7 +734,7 @@ export async function serveAgent(
               {
                 adapter: {
                   name: options.name ?? "causign-sdk",
-                  version: options.version ?? "0.3.0",
+                  version: options.version ?? "0.3.1",
                 },
                 supportedVersions: ["causign/1"],
                 capabilities: advertised,

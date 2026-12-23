@@ -1,6 +1,6 @@
 {
   "name": "@causign/core",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Causign runner, assertions, evaluations and recorded evidence",
   "license": "Apache-2.0",
   "repository": {
