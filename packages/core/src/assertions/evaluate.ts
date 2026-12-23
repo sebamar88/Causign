@@ -88,7 +88,13 @@ export async function evaluateAssertions(
       const needed = requirements[assertion.type];
       if (!needed) throw new Error("Unknown assertion matcher.");
       const missing = [
-        ...new Set([...needed, ...assertion.requirements]),
+        ...new Set([
+          ...needed,
+          ...("afterResult" in assertion.parameters
+            ? ["observe.toolResults"]
+            : []),
+          ...assertion.requirements,
+        ]),
       ].filter((capability) => !plan.capabilities.includes(capability));
       if (missing.length) {
         result.reason = `Missing required coverage: ${missing.join(", ")}`;

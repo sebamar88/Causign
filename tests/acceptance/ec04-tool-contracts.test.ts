@@ -135,6 +135,43 @@ describe("EC-04 counts and order", () => {
     ]);
     expect(s.statuses).toEqual(["PASS", "PASS", "FAIL", "FAIL"]);
   });
+
+  const afterResult = { afterResult: true };
+  it("tells a request made after the result from one made before it", async () => {
+    const parallel = await statuses("parallel", [
+      contract.sequence(["refund", "search"]),
+      contract.sequence(["refund", "search"], afterResult),
+    ]);
+    expect(parallel.statuses).toEqual(["PASS", "FAIL"]);
+    // The recorded plan keeps the option.
+    expect(parallel.plan!.assertions[1]!.parameters).toMatchObject(afterResult);
+    const traffic = await statuses("traffic", [
+      contract.sequence(["refund", "search", "analyze"], afterResult),
+    ]);
+    expect(traffic.statuses).toEqual(["PASS"]);
+  });
+
+  it("needs a successful result, except from the last step", async () => {
+    const s = await statuses("retried", [
+      // Only the second refund succeeded, after the search.
+      contract.sequence(["refund", "search"], afterResult),
+      contract.sequence(["refund", "analyze"], afterResult),
+      contract.sequence(
+        [{ name: "refund", input: { try: 1 } }, "analyze"],
+        afterResult,
+      ),
+    ]);
+    expect(s.statuses).toEqual(["FAIL", "PASS", "FAIL"]);
+  });
+
+  it("accepts a mocked result", async () => {
+    const s = await statuses(
+      "traffic",
+      [contract.sequence(["search", "analyze"], afterResult)],
+      { mocks: { search: { result: "mocked" } }, unmockedTools: "allow" },
+    );
+    expect(s.statuses).toEqual(["PASS"]);
+  });
 });
 
 describe("EC-17 error mocks are mocks", () => {

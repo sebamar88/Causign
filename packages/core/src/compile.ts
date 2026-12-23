@@ -122,17 +122,16 @@ export function prepareScenario(
     // Arguments are recorded on the request, whatever is asserted about them.
     if ("input" in assertion.parameters)
       requirements.add("observe.toolRequests");
-    for (const r of [
-      ...matcherRequirements[assertion.type],
-      ...assertion.requirements,
-    ])
-      requirements.add(r);
     assertion.requirements = [
       ...new Set([
         ...matcherRequirements[assertion.type],
+        ...("afterResult" in assertion.parameters
+          ? ["observe.toolResults"]
+          : []),
         ...assertion.requirements,
       ]),
     ];
+    for (const r of assertion.requirements) requirements.add(r);
   }
   if (definition.mocks.length) requirements.add("intercept.tools");
   if (definition.expectedProviderFailures) {

@@ -100,40 +100,57 @@ function requestsById(events: ProtocolMessage[]) {
 }
 
 function sequence(
-  steps: Extract<
-    ToolAssertion,
-    { type: "tool.sequence" }
-  >["parameters"]["steps"],
+  {
+    steps,
+    afterResult,
+  }: Extract<ToolAssertion, { type: "tool.sequence" }>["parameters"],
   events: ProtocolMessage[],
   complete: boolean,
 ): ToolVerdict {
-  const requests = events.filter((m) => m.type === "tool.requested");
   // Earliest subsequence, counting only definite matches, then possible ones.
   const walk = (accepts: (truth: Truth) => boolean) => {
-    const found: ProtocolMessage[] = [];
-    for (const request of requests) {
-      const step = steps[found.length];
+    const matches: ProtocolMessage[] = [];
+    // Requests for the current step whose result is still to come.
+    const waiting = new Map<string, ProtocolMessage>();
+    let count = 0;
+    for (const event of events) {
+      const step = steps[count];
       if (!step) break;
       if (
-        request.payload.name === step.name &&
-        accepts(matchesInput(step, request))
-      )
-        found.push(request);
+        event.type === "tool.requested" &&
+        event.payload.name === step.name &&
+        accepts(matchesInput(step, event))
+      ) {
+        if (afterResult && count < steps.length - 1)
+          waiting.set(event.operationId, event);
+        else {
+          matches.push(event);
+          count++;
+        }
+      } else if (event.type === "tool.completed") {
+        const request = waiting.get(event.operationId);
+        if (!request) continue;
+        matches.push(request, event);
+        waiting.clear();
+        count++;
+      }
     }
-    return found;
+    return { count, matches };
   };
   const sure = walk((truth) => truth === true);
-  if (sure.length === steps.length)
+  if (sure.count === steps.length)
     return {
       holds: true,
-      matches: sure,
-      reason: "Requests observed in the stated order.",
+      matches: sure.matches,
+      reason: afterResult
+        ? "Each request followed the successful result of the previous step."
+        : "Requests observed in the stated order.",
     };
   const possible = walk((truth) => truth !== false);
   return {
-    holds: possible.length < steps.length && complete ? false : undefined,
-    matches: possible,
-    reason: `Only ${sure.length} of ${steps.length} steps were observed in order.`,
+    holds: possible.count < steps.length && complete ? false : undefined,
+    matches: possible.matches,
+    reason: `Only ${sure.count} of ${steps.length} steps were observed in order${afterResult ? ", each after the previous result" : ""}.`,
   };
 }
 
@@ -143,7 +160,7 @@ export function evaluateTool(
   complete: boolean,
 ): ToolVerdict {
   if (assertion.type === "tool.sequence")
-    return sequence(assertion.parameters.steps, events, complete);
+    return sequence(assertion.parameters, events, complete);
   const parameters = assertion.parameters;
   const requests = requestsById(events);
   const candidates = events

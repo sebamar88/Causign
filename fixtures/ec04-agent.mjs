@@ -24,6 +24,28 @@ const handlers = {
         .catch(() => {});
     return "done";
   },
+  // The second request leaves before the first result is back.
+  parallel: async (_input, context) => {
+    let finish;
+    const pending = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const first = context.callTool("refund", {}, () => pending);
+    await context.callTool("search", {}, async () => "ok");
+    finish("ok");
+    await first;
+    return "done";
+  },
+  retried: async (_input, context) => {
+    const fail = async () => {
+      throw new Error("down");
+    };
+    await context.callTool("refund", { try: 1 }, fail).catch(() => {});
+    await context.callTool("search", {}, async () => "ok");
+    await context.callTool("refund", { try: 2 }, async () => "ok");
+    await context.callTool("analyze", {}, fail).catch(() => {});
+    return "done";
+  },
   errorMock: async (_input, context) => {
     await context.callTool("search", {}, async () => "real").catch(() => {});
     return "done";

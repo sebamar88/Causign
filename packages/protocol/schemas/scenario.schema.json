@@ -540,6 +540,9 @@
                     "required": ["name"],
                     "additionalProperties": false
                   }
+                },
+                "afterResult": {
+                  "const": true
                 }
               },
               "required": ["steps"],

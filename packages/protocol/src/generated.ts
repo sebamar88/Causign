@@ -150,6 +150,7 @@ export type AssertionDefinition =
             match?: "partial" | "exact";
           }[]
         ];
+        afterResult?: true;
       };
       negated: boolean;
       requirements: string[];
@@ -489,6 +490,7 @@ export type AssertionDefinition =
             match?: "partial" | "exact";
           }[]
         ];
+        afterResult?: true;
       };
       negated: boolean;
       requirements: string[];

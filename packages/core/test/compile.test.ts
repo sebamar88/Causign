@@ -35,6 +35,19 @@ it("infers mock and assertion requirements before execution", () => {
   check(inspectScenario(def, config).compatibility).toBe("unverified");
   check(JSON.parse(JSON.stringify(def))).toEqual(def);
 });
+it("requires tool results for a sequence that waits for them", () => {
+  const requirements = (options?: { afterResult: boolean }) => {
+    const def = agentTest("x", {
+      agent: "billing",
+      input: null,
+      assertions: [expect.sequence(["a", "b"], options)],
+    });
+    def.assertions.forEach((a) => (a.requirements = []));
+    return prepareScenario(def, config).requirements;
+  };
+  check(requirements()).not.toContain("observe.toolResults");
+  check(requirements({ afterResult: true })).toContain("observe.toolResults");
+});
 it("derives requirements from assertion types despite empty supplied requirements", () => {
   const def = agentTest("x", {
     agent: "billing",
