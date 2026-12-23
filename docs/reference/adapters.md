@@ -51,4 +51,4 @@ An adapter declares what it can observe and control. A scenario that needs more 
 
 ## Other languages
 
-Implement [`causign/1`](../protocol-v1.md) and check it against [adapter conformance](../adapter-conformance.md). [`fixtures/python-agent.py`](../../fixtures/python-agent.py) is a test fixture, not a Python SDK.
+Implement [`causign/1`](../protocol-v1.md) and check it against [adapter conformance](../adapter-conformance.md). [Integrate any system](../tutorials/12-any-system.md) shows one in Python; there is no Python SDK.

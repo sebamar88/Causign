@@ -13,6 +13,7 @@
 9. [Record and replay model responses](tutorials/09-record-replay.md)
 10. [Debug failed assertions](tutorials/10-debug-failures.md)
 11. [Run Causign in CI](tutorials/11-ci.md)
+12. [Integrate any system, in any language](tutorials/12-any-system.md)
 
 ## How-to guides: solve a task
 

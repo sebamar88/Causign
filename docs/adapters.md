@@ -240,9 +240,9 @@ sequenceDiagram
     A->>R: exactly one run terminal
 ```
 
-Start from [the Python standard-library fixture](../fixtures/python-agent.py),
-then implement [protocol v1](protocol-v1.md) and run [conformance checks](adapter-conformance.md).
-The fixture is an interoperability example, not a general production adapter.
+[Integrate any system](tutorials/12-any-system.md) builds an adapter step by step.
+Start from [its Python example](../examples/python/causign_adapter.py), then implement [protocol v1](protocol-v1.md) and run [conformance checks](adapter-conformance.md).
+The example is a starting point, not a general production adapter.
 Message IDs are unique; operation IDs are scoped to run. Correlations reference
 the triggering message. No explicit decision means no intercepted execution,
 including on timeout/disconnect. One process runs per scenario; framework names

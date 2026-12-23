@@ -53,6 +53,7 @@ describe("examples", () => {
     ["vercel", 1],
     ["vercel-existing", 1],
     ["typescript", 1],
+    ["python", 2],
   ])("%s passes", { timeout: 60000 }, async (folder, count) => {
     const { exit, results } = await run(folder);
     expect(Object.values(results)).toEqual(Array(count).fill("PASS"));

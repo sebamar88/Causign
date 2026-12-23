@@ -86,7 +86,7 @@ Exit code: 0
 | Environment policy _(0.3.0)_         | `inheritEnv: ["OPENAI_API_KEY"]`                               |
 | Redaction rules _(0.3.0)_            | `redaction: { fields: ["password"] }`                          |
 | Local reports                        | `causign report`                                               |
-| Any language                         | The [`causign/1`](docs/protocol-v1.md) JSONL protocol          |
+| Any language                         | [Step-by-step guide](docs/tutorials/12-any-system.md)          |
 | CI                                   | Distinct [exit codes](#ci)                                     |
 
 [Matchers and options](docs/reference/scenarios.md).
@@ -289,7 +289,7 @@ The viewer is local and read-only. [Local reports](docs/local-reports.md).
 | --------------------------------------------------- | ---------------------------- | ------------------------------------------------ | ------------------------------- |
 | Vercel AI SDK, `ai` `>=7.0.100 <7.1.0`              | yes                          | CI with mock models; live only with local Ollama | Supported                       |
 | Your TypeScript or JavaScript agent, `@causign/sdk` | yes                          | CI                                               | Supported                       |
-| Python over JSONL                                   | protocol only                | one test fixture                                 | Partial: there is no Python SDK |
+| Python over JSONL                                   | protocol only                | a test fixture and an example                    | Partial: there is no Python SDK |
 | Claude Code                                         | output only                  | not in release acceptance                        | Preview                         |
 | Codex                                               | discovery; execution blocked | not in release acceptance                        | Preview                         |
 | Other adapters, `causign/1` or runtime plugins      | yes                          | [conformance guide](docs/adapter-conformance.md) | Yours to verify                 |
