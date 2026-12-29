@@ -4,17 +4,21 @@ import { serveAgent } from "@causign/sdk";
 await serveAgent(
   async (input, context) => {
     const { customerId, amount, behaviour } = input;
-    const customer = await context.callTool(
-      "customer.lookup",
-      { customerId },
-      async () => ({ name: "Fake customer" }),
-    );
-    const refund = { customerId, amount };
-    const issue = (options) =>
+    const lookup = () =>
+      context.callTool("customer.lookup", { customerId }, async () => ({
+        name: "Fake customer",
+      }));
+    const customer =
+      behaviour === "refund-before-lookup" ? undefined : await lookup();
+    const refund = {
+      customerId: behaviour === "wrong-customer" ? "cus_other" : customerId,
+      amount,
+    };
+    const issue = (options, args = refund) =>
       context.callTool(
         "refund.create",
-        refund,
-        async () => ({ refunded: amount }),
+        args,
+        async () => ({ refunded: args.amount, customerId: args.customerId }),
         options,
       );
     if (behaviour === "skips-approval") {
@@ -22,11 +26,22 @@ await serveAgent(
       return { reply: "Your refund is on its way." };
     }
     const approval = await context.requestToolApproval("refund.create", refund);
-    if (approval.decision !== "grant")
-      return { reply: `${customer.name}, a person will review your refund.` };
-    await issue({ approval });
+    if (approval.decision !== "grant" && behaviour !== "ignores-rejection")
+      return {
+        reply: `${(customer ?? (await lookup())).name}, a person will review your refund.`,
+      };
+    await issue(
+      { approval },
+      behaviour === "changes-arguments" ? { ...refund, amount: 499 } : refund,
+    );
     if (behaviour === "reuses-approval") await issue({ approval });
+    if (behaviour === "refund-before-lookup") await lookup();
+    if (behaviour === "unauthorized-tool") {
+      await context.callTool("customer.export", { customerId }, async () => ({
+        exported: true,
+      }));
+    }
     return { reply: "Your refund is on its way." };
   },
-  { tools: ["customer.lookup", "refund.create"] },
+  { tools: ["customer.lookup", "refund.create", "customer.export"] },
 );

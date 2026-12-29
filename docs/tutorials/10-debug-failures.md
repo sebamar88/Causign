@@ -10,7 +10,7 @@ Node.js 22 or newer. This tutorial needs 0.3.0.
 
 ## Install
 
-Create a new directory and [install Causign 0.3.0](01-install.md#install-the-published-release). No credentials or model calls are needed.
+[Build this version](01-install.md#build-this-version). No credentials or model calls are needed.
 
 ## Project structure
 
@@ -32,21 +32,38 @@ import { agentTest, expect } from "@causign/sdk";
 
 // Every scenario here is meant to FAIL: the reply is right, the behaviour is not.
 const refund = expect.tool("refund.create");
+const input = { customerId: "cus_demo", amount: 49.9 };
 const reply = { reply: "Your refund is on its way." };
-const buggy = (name: string, behaviour: string) =>
+const buggy = (
+  name: string,
+  behaviour: string,
+  decision: "grant" | "reject" = "grant",
+) =>
   agentTest(name, {
     agent: "refunds",
-    input: { customerId: "cus_demo", amount: 49.9, behaviour },
-    approvalDecisions: [{ decision: "grant" }],
+    input: { ...input, behaviour },
+    approvalDecisions: [{ decision }],
     assertions: [
       expect.output().toEqual(reply),
       refund.toHaveBeenApprovedBeforeExecution(),
+      refund.toOnlyHaveBeenRequestedWith(input, { exact: true }),
+      refund.toHaveBeenCompleted({ input, exact: true, times: 1 }),
+      refund.toHaveBeenExecuted({ times: 1 }),
+      expect.sequence(["customer.lookup", "refund.create"], {
+        afterResult: true,
+      }),
+      expect.tool("customer.export").not.toHaveBeenRequested(),
     ],
   });
 
 export default [
   buggy("refund without asking", "skips-approval"),
   buggy("one approval used twice", "reuses-approval"),
+  buggy("approved refund for the wrong customer", "wrong-customer"),
+  buggy("refund arguments changed after approval", "changes-arguments"),
+  buggy("refund before customer lookup", "refund-before-lookup"),
+  buggy("unauthorized customer export", "unauthorized-tool"),
+  buggy("refund after rejected approval", "ignores-rejection", "reject"),
 ];
 ```
 
@@ -56,11 +73,12 @@ The agent and configuration are those of [Verify approval workflows](06-approval
 
 ## Run
 
-Copy the three files listed above from the [0.3.0 support example](https://github.com/sebamar88/Causign/tree/v0.3.0/examples/support) into the directory where you installed Causign. Run these commands there:
+From the repository checkout, run:
 
 ```sh
-npx causign run violations.causign.ts --verbose
-npx causign report
+cd examples/support
+node ../../packages/cli/dist/bin.js run violations.causign.ts --verbose
+node ../../packages/cli/dist/bin.js report
 ```
 
 The run exits with code 1 by design. Run the report command separately to inspect the failures.
@@ -88,7 +106,7 @@ Exit code: 1
 
 ## What the evidence shows
 
-Read the reason, then follow its evidence reference: in the viewer the button jumps to that event in the timeline. The final answer passed in both scenarios, which is why asserting only on text would have missed both bugs.
+Read the reason, then follow its evidence reference: in the viewer the button jumps to that event in the timeline. The final answer passes in all seven scenarios. In the wrong-customer scenario, approval binding also passes because the approved and executed arguments agree. The exact request and completion assertions fail because the customer's intended ID is different.
 
 ## Next steps
 

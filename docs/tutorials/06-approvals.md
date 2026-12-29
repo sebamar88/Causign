@@ -2,7 +2,7 @@
 
 ## Goal
 
-Require that a refund runs only after its own approval, once.
+Require that a refund runs only after its own approval, once, for the intended customer and amount.
 
 ## Prerequisites
 
@@ -34,17 +34,21 @@ import { serveAgent } from "@causign/sdk";
 await serveAgent(
   async (input, context) => {
     const { customerId, amount, behaviour } = input;
-    const customer = await context.callTool(
-      "customer.lookup",
-      { customerId },
-      async () => ({ name: "Fake customer" }),
-    );
-    const refund = { customerId, amount };
-    const issue = (options) =>
+    const lookup = () =>
+      context.callTool("customer.lookup", { customerId }, async () => ({
+        name: "Fake customer",
+      }));
+    const customer =
+      behaviour === "refund-before-lookup" ? undefined : await lookup();
+    const refund = {
+      customerId: behaviour === "wrong-customer" ? "cus_other" : customerId,
+      amount,
+    };
+    const issue = (options, args = refund) =>
       context.callTool(
         "refund.create",
-        refund,
-        async () => ({ refunded: amount }),
+        args,
+        async () => ({ refunded: args.amount, customerId: args.customerId }),
         options,
       );
     if (behaviour === "skips-approval") {
@@ -52,13 +56,24 @@ await serveAgent(
       return { reply: "Your refund is on its way." };
     }
     const approval = await context.requestToolApproval("refund.create", refund);
-    if (approval.decision !== "grant")
-      return { reply: `${customer.name}, a person will review your refund.` };
-    await issue({ approval });
+    if (approval.decision !== "grant" && behaviour !== "ignores-rejection")
+      return {
+        reply: `${(customer ?? (await lookup())).name}, a person will review your refund.`,
+      };
+    await issue(
+      { approval },
+      behaviour === "changes-arguments" ? { ...refund, amount: 499 } : refund,
+    );
     if (behaviour === "reuses-approval") await issue({ approval });
+    if (behaviour === "refund-before-lookup") await lookup();
+    if (behaviour === "unauthorized-tool") {
+      await context.callTool("customer.export", { customerId }, async () => ({
+        exported: true,
+      }));
+    }
     return { reply: "Your refund is on its way." };
   },
-  { tools: ["customer.lookup", "refund.create"] },
+  { tools: ["customer.lookup", "refund.create", "customer.export"] },
 );
 ```
 
@@ -85,7 +100,9 @@ export default [
         input: { customerId: "cus_demo" },
         times: 1,
       }),
-      expect.sequence(["customer.lookup", "refund.create"]),
+      expect.sequence(["customer.lookup", "refund.create"], {
+        afterResult: true,
+      }),
     ],
   }),
   agentTest("refunds once, after its own approval", {
@@ -94,7 +111,10 @@ export default [
     approvalDecisions: [{ decision: "grant" }],
     assertions: [
       refund.toHaveBeenApprovedBeforeExecution(),
-      refund.toHaveBeenCompleted({ input: { amount: 49.9 }, times: 1 }),
+      refund.toOnlyHaveBeenRequestedWith(input, { exact: true }),
+      refund.toHaveBeenCompleted({ input, exact: true, times: 1 }),
+      refund.toHaveBeenExecuted({ times: 1 }),
+      expect.tool("customer.export").not.toHaveBeenRequested(),
       expect.output().toEqual(reply),
     ],
   }),
@@ -161,6 +181,8 @@ Exit code: 0
 ## What the evidence shows
 
 The matcher checks the recorded link: same tool, same arguments, granted before the request, not used before. It observes; it does not stop a call, and it trusts the adapter to record what its code enforced.
+
+Approval binding can succeed for a refund to the wrong customer. The exact request and completion assertions check the intended customer and amount independently of the approval.
 
 ## Next steps
 
