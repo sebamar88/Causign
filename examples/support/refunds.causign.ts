@@ -16,7 +16,9 @@ export default [
         input: { customerId: "cus_demo" },
         times: 1,
       }),
-      expect.sequence(["customer.lookup", "refund.create"]),
+      expect.sequence(["customer.lookup", "refund.create"], {
+        afterResult: true,
+      }),
     ],
   }),
   agentTest("refunds once, after its own approval", {
@@ -25,7 +27,10 @@ export default [
     approvalDecisions: [{ decision: "grant" }],
     assertions: [
       refund.toHaveBeenApprovedBeforeExecution(),
-      refund.toHaveBeenCompleted({ input: { amount: 49.9 }, times: 1 }),
+      refund.toOnlyHaveBeenRequestedWith(input, { exact: true }),
+      refund.toHaveBeenCompleted({ input, exact: true, times: 1 }),
+      refund.toHaveBeenExecuted({ times: 1 }),
+      expect.tool("customer.export").not.toHaveBeenRequested(),
       expect.output().toEqual(reply),
     ],
   }),
